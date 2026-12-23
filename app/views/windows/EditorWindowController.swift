@@ -1,16 +1,263 @@
 import AppKit
 
-final class EditorWindowController: NSWindowController {
-    init(document: TextDocument?, folder: FolderModel?) {
-        let window = NSWindow(contentViewController: MainSplitViewController(document: document, folder: folder))
-        window.title = "Syntax"
+/// One window, or one tab, showing a document, a folder, or both.
+final class EditorWindowController: NSWindowController, NSWindowDelegate {
+    private static let frameName = "Editor"
+    private static let folderKey = "folder"
+
+    private let content: MainSplitViewController
+    private let opener: any FileOpening
+    private var quickOpenPanel: QuickOpenPanelController?
+    /// The tab to appear beside, until the window is first shown.
+    private weak var tabHost: NSWindow?
+    private var wasShown = false
+
+    var folder: FolderModel? {
+        didSet {
+            guard folder !== oldValue else { return }
+            quickOpenPanel = nil
+            content.show(folder: folder)
+            applyFolder()
+        }
+    }
+
+    /// A tab that the next single click in the sidebar may reuse.
+    var isPreview = false {
+        didSet { if isPreview != oldValue { updateTab() } }
+    }
+
+    init(folder: FolderModel?, opener: any FileOpening, beside host: EditorWindowController?) {
+        self.folder = folder
+        self.opener = opener
+        tabHost = host?.window
+        content = MainSplitViewController(folder: folder, opener: opener, sidebar: host?.content.sidebarLayout)
+        let window = NSWindow(contentViewController: content)
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        window.identifier = NSUserInterfaceItemIdentifier("editor")
+        window.toolbarStyle = .unified
+        window.tabbingMode = .preferred
+        window.backgroundColor = Theme.standard.background
+        window.titlebarAppearsTransparent = true
+        window.minSize = NSSize(width: MainSplitViewController.paneMinimum, height: 240)
         window.setContentSize(NSSize(width: 960, height: 640))
-        window.center()
         super.init(window: window)
+        window.delegate = self
+        if let host = host?.window {
+            window.setFrame(host.frame, display: false)
+        } else {
+            placeWindow(window)
+        }
+        applyFolder()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    override var document: AnyObject? {
+        didSet {
+            guard document !== oldValue else { return }
+            content.show(document: textDocument)
+            if document == nil { isPreview = false }
+            applyRestoration()
+            updateTitle()
+        }
+    }
+
+    var textDocument: TextDocument? { document as? TextDocument }
+
+    /// Nothing here would be lost by showing another document.
+    var isEmpty: Bool { textDocument?.isUntouched ?? true }
+
+    var isReplaceablePreview: Bool { isPreview && textDocument?.hasUnsavedText != true }
+
+    /// Every window in this one's tab group, itself included and first.
+    var tabs: [EditorWindowController] {
+        let others = window?.tabbedWindows?.compactMap { $0.windowController as? EditorWindowController } ?? []
+        return [self] + others.filter { $0 !== self }
+    }
+
+    func moveCursor(to position: CursorPosition) {
+        content.moveCursor(to: position)
+    }
+
+    func focusContent() {
+        content.focus()
+    }
+
+    func printOperation(fileName: String, printInfo: NSPrintInfo) -> NSPrintOperation? {
+        content.printOperation(fileName: fileName, printInfo: printInfo)
+    }
+
+    func documentFormatDidChange() {
+        content.updateFormat()
+    }
+
+    // MARK: Resizing
+
+    // Asked before the window changes size, because the panes on show set how narrow it can get.
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        content.makeRoom(for: frameSize.width)
+        return frameSize
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        if let window { content.makeRoom(for: window.frame.width) }
+    }
+
+    // MARK: Showing
+
+    override func showWindow(_ sender: Any?) {
+        guard let window else { return }
+        if !wasShown {
+            wasShown = true
+            if let tabHost {
+                tabHost.addTabbedWindow(window, ordered: .above)
+            } else {
+                // Without this macOS adds every new window to the front one's tabs.
+                window.tabbingMode = .disallowed
+                defer { window.tabbingMode = .preferred }
+                super.showWindow(sender)
+                return
+            }
+        }
+        super.showWindow(sender)
+    }
+
+    private func placeWindow(_ window: NSWindow) {
+        if !window.setFrameUsingName(Self.frameName) { window.center() }
+        guard let front = NSApp.mainWindow, front.frame.origin == window.frame.origin else { return }
+        window.setFrameTopLeftPoint(window.cascadeTopLeft(from: NSPoint(x: front.frame.minX, y: front.frame.maxY)))
+    }
+
+    private func applyFolder() {
+        guard let window else { return }
+        // Windows of different folders never merge into one set of tabs.
+        window.tabbingIdentifier = folder?.rootURL.path ?? "files"
+        window.toolbar = makeToolbar()
+        applyRestoration()
+        updateTitle()
+    }
+
+    private func applyRestoration() {
+        guard let window else { return }
+        window.isRestorable = document != nil || folder != nil
+        window.restorationClass = document == nil ? FolderWindowRestoration.self : SyntaxDocumentController.self
+        window.invalidateRestorableState()
+    }
+
+    // MARK: Title
+
+    override func synchronizeWindowTitleWithDocumentName() {
+        super.synchronizeWindowTitleWithDocumentName()
+        textDocument?.updateLanguage()
+        updateTitle()
+    }
+
+    private func updateTitle() {
+        guard let window else { return }
+        let folderName = folder?.rootURL.lastPathComponent
+        if document == nil {
+            window.title = folderName ?? "Syntax"
+            window.subtitle = ""
+            window.representedURL = folder?.rootURL
+        } else {
+            window.subtitle = folderName ?? ""
+        }
+        content.selectDocumentInSidebar()
+        updateTab()
+        SyntaxDocumentController.current?.windowsDidChange()
+    }
+
+    private func updateTab() {
+        guard let window else { return }
+        guard isPreview else {
+            window.tab.attributedTitle = nil
+            return
+        }
+        let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        let italic = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
+        window.tab.attributedTitle = NSAttributedString(string: window.title, attributes: [.font: italic])
+    }
+
+    // MARK: Menu actions
+
+    @objc func quickOpen(_ sender: Any?) {
+        guard let folder, let window else { return }
+        let panel = quickOpenPanel ?? QuickOpenPanelController(model: folder, opener: opener)
+        quickOpenPanel = panel
+        panel.show(relativeTo: window)
+    }
+
+    // MARK: Window delegate
+
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? { textDocument?.undoManager }
+
+    func windowWillClose(_ notification: Notification) {
+        window?.saveFrame(usingName: Self.frameName)
+        SyntaxDocumentController.current?.windowWillClose(self)
+    }
+
+    func windowDidBecomeMain(_ notification: Notification) {
+        SyntaxDocumentController.current?.windowsDidChange()
+    }
+
+    /// The sidebar looks the same in every tab, so the others take on its width, open folders and place as this one is left.
+    func windowDidResignMain(_ notification: Notification) {
+        guard let layout = content.sidebarLayout else { return }
+        for tab in tabs.dropFirst() where tab.folder === folder { tab.content.sidebarLayout = layout }
+    }
+
+    func window(_ window: NSWindow, willEncodeRestorableState state: NSCoder) {
+        if let folder { state.encode(folder.rootURL.path as NSString, forKey: Self.folderKey) }
+        content.encodeLayout(to: state)
+    }
+
+    func window(_ window: NSWindow, didDecodeRestorableState state: NSCoder) {
+        if folder == nil, let url = Self.folderURL(in: state) {
+            folder = SyntaxDocumentController.current?.folderModel(for: url)
+        }
+        content.restoreLayout(from: state)
+        wasShown = true
+    }
+
+    /// Nil when the folder is gone.
+    static func folderURL(in state: NSCoder) -> URL? {
+        guard let path = state.decodeObject(of: NSString.self, forKey: folderKey) as String? else { return nil }
+        let url = URL(filePath: path, directoryHint: .isDirectory)
+        return (try? FileKindService.kind(of: url)) == .folder ? url : nil
+    }
+}
+
+// MARK: - Toolbar
+
+extension EditorWindowController: NSToolbarDelegate {
+    // Toolbars with one identifier copy each other's items, so windows with and without a sidebar need two.
+    private func makeToolbar() -> NSToolbar {
+        let toolbar = NSToolbar(identifier: folder == nil ? "file" : "folder")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        toolbar.allowsUserCustomization = false
+        return toolbar
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        folder == nil ? [] : [.toggleSidebar, .sidebarTrackingSeparator]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    /// AppKit makes the system's own items, but leaves the toolbar empty when this is missing.
+    func toolbar(
+        _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool
+    ) -> NSToolbarItem? { nil }
+}
+
+extension EditorWindowController: NSMenuItemValidation {
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action == #selector(quickOpen(_:)) ? folder != nil : true
     }
 }

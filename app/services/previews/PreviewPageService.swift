@@ -1,6 +1,6 @@
 import WebKit
 
-/// The empty page the Markdown preview fills, and the web view settings that keep it off the network.
+/// The empty page that Markdown is shown on, and the web view settings that keep it off the network.
 @MainActor
 enum PreviewPageService {
     /// The page itself cannot reach this world, and its functions run while page scripts are off.
@@ -9,13 +9,14 @@ enum PreviewPageService {
     static let contentPolicy = "default-src 'none'; img-src \(LocalImageService.scheme): data:; style-src 'unsafe-inline'"
 
     /// Throws when the rule list cannot be built, so no page ever loads without it.
-    static func configuration() async throws -> WKWebViewConfiguration {
+    static func configuration(place: PreviewPlaceService) async throws -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         configuration.websiteDataStore = .nonPersistent()
         configuration.setURLSchemeHandler(LocalImageService(), forURLScheme: LocalImageService.scheme)
         configuration.userContentController.add(try await networkBlockList())
         configuration.userContentController.add(PreviewLinkService(), contentWorld: world, name: PreviewLinkService.name)
+        configuration.userContentController.add(place, contentWorld: world, name: PreviewPlaceService.name)
         configuration.userContentController.addUserScript(
             WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world)
         )
@@ -44,6 +45,15 @@ enum PreviewPageService {
     @media (prefers-contrast: more) { :root { \(variables(.lightHighContrast)) } }
     @media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { \(variables(.darkHighContrast)) } }
     \(style)
+    @media print {
+      :root { color-scheme: light; \(variables(.light)) }
+      main { max-width: none; padding: 0; }
+      body::before { display: none; }
+      pre { white-space: pre-wrap; }
+      pre, img { break-inside: avoid; }
+      .together { break-inside: avoid; }
+      .together.leads { padding-bottom: 100px; margin-bottom: -100px; }
+    }
     </style>
     </head>
     <body><main></main></body>
@@ -63,10 +73,15 @@ enum PreviewPageService {
     html { background: var(--background); -webkit-text-size-adjust: none; }
     body { margin: 0; color: var(--text); font: 15px/1.6 -apple-system, sans-serif; overflow-wrap: break-word; }
     main { --line: color-mix(in srgb, var(--text) 16%, var(--background));
-      box-sizing: border-box; max-width: 760px; margin: 0 auto; padding: 32px clamp(20px, 6vw, 44px) 96px; }
+      box-sizing: border-box; max-width: 700px; margin: 0 auto; padding: 32px clamp(20px, 6vw, 44px) 96px; }
     main > :first-child { margin-top: 0; }
+    /* Text fades out under the bars above instead of being cut through. */
+    body::before { content: ""; position: fixed; z-index: 1; inset: 0 0 auto; height: 18px; pointer-events: none;
+      background: linear-gradient(var(--background) 25%, transparent); }
     @media (prefers-contrast: more) { main { --line: color-mix(in srgb, var(--text) 50%, var(--background)); } }
     ::selection { background: var(--selection); }
+    /* The mark on found text shows through. */
+    .finding ::selection { background: transparent; }
     p, ul, ol, pre, table, blockquote { margin: 0 0 1em; }
 
     h1, h2, h3, h4, h5, h6 { margin: 1.8em 0 .5em; font-weight: 650; line-height: 1.25; text-wrap: balance; }
@@ -120,6 +135,7 @@ enum PreviewPageService {
     private static let script = """
     const imageScheme = '\(LocalImageService.scheme)';
     const links = webkit.messageHandlers.\(PreviewLinkService.name);
+    const place = webkit.messageHandlers.\(PreviewPlaceService.name);
 
     """ + #"""
     const main = document.querySelector('main');
@@ -142,7 +158,7 @@ enum PreviewPageService {
       if (url?.protocol === 'file:' && !url.host) image.src = imageScheme + '://' + url.pathname;
       else if (url?.protocol !== 'data:') return boxInPlaceOf(image);
       if (!missing.has(image.src)) return;
-      // The box stays while the picture is tried again, so typing beside it does not make it flicker.
+      // The box stays while the picture is tried again, so a change beside it does not make it flicker.
       const retry = document.importNode(image), box = boxInPlaceOf(image);
       retry.onload = () => {
         missing.delete(retry.src);
@@ -168,7 +184,66 @@ enum PreviewPageService {
       }
     });
 
+    function showFindMark() {
+      // A find right after the bar closes starts from the place kept there.
+      endClearingFindMark();
+      document.documentElement.classList.add('finding');
+    }
+
+    // What to select once the mark is gone. After a find that is only the place where the next one starts.
+    // Undefined when no mark is being cleared.
+    let keptSelection;
+
+    function beginClearingFindMark() {
+      const selection = getSelection();
+      keptSelection = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+      if (document.documentElement.classList.contains('finding')) keptSelection?.collapse(false);
+      document.documentElement.classList.remove('finding');
+    }
+
+    function endClearingFindMark() {
+      if (keptSelection === undefined) return;
+      getSelection().removeAllRanges();
+      if (keptSelection) getSelection().addRange(keptSelection);
+      keptSelection = undefined;
+    }
+
+    document.addEventListener('selectstart', () => document.documentElement.classList.remove('finding'));
+
+    // WebKit ignores `break-after: avoid`, so on paper headings share a box with what follows. A block that never splits
+    // goes in the box. Before any other, the box asks for room for a few lines.
+    let placeBeforePrint = 0;
+
+    function joinHeadings() {
+      separateHeadings();
+      placeBeforePrint = scrollY;
+      const headings = 'h1, h2, h3, h4, h5, h6';
+      for (const heading of [...main.children]) {
+        if (!heading.matches(headings) || heading.parentNode !== main) continue;
+        const box = document.createElement('div');
+        box.className = 'together';
+        heading.before(box);
+        let next = heading;
+        const take = () => {
+          while (!next.contains(box.lastChild)) box.append(box.nextSibling);
+          next = box.nextElementSibling;
+        };
+        while (next?.matches(headings)) take();
+        if (next?.matches('pre, :has(> img)')) take(); else if (next) box.classList.add('leads');
+      }
+    }
+
+    function separateHeadings() {
+      const boxes = main.querySelectorAll('.together');
+      for (const box of boxes) box.replaceWith(...box.childNodes);
+      if (boxes.length) scrollTo(0, placeBeforePrint);
+    }
+
+    addEventListener('beforeprint', joinHeadings);
+    addEventListener('afterprint', separateHeadings);
+
     function show(html) {
+      separateHeadings();
       const template = document.createElement('template');
       template.innerHTML = html;
       // An unsafe address arrives empty, which would lead back to this file.
@@ -190,7 +265,9 @@ enum PreviewPageService {
       while (tail < shorter - head && old.at(-1 - tail).isEqualNode(fresh.at(-1 - tail))) tail++;
       const following = tail ? old.at(-tail) : null;
       for (const element of old.slice(head, old.length - tail)) element.remove();
-      for (const element of fresh.slice(head, fresh.length - tail)) main.insertBefore(element, following);
+      // Moving the blocks of a long file one at a time takes seconds.
+      if (!old.length) main.append(template.content);
+      else for (const element of fresh.slice(head, fresh.length - tail)) main.insertBefore(element, following);
 
       // Both trees now have the same elements in the same order.
       blocks = [...main.querySelectorAll('*')].flatMap((element, index) =>
@@ -212,13 +289,29 @@ enum PreviewPageService {
       if (line <= 1 || !block) return scrollTo(0, 0);
       const box = block.element.getBoundingClientRect();
       let top = box.bottom;
-      if (line <= block.end) {
+      if (line < block.end + 1) {
         top = box.top + box.height * (line - block.start) / (block.end - block.start + 1);
       } else if (next) {
         top += (next.element.getBoundingClientRect().top - box.bottom) * (line - block.end) / (next.start - block.end);
       }
       scrollTo(0, scrollY + top - 16);
     }
+
+    // The line `scrollToLine` would need to bring the page back here.
+    function lineAtTop() {
+      if (scrollY <= 0) return 1;
+      let block, box;
+      for (const next of blocks) {
+        const nextBox = next.element.getBoundingClientRect();
+        if (nextBox.top > 17) break;
+        [block, box] = [next, nextBox];
+      }
+      if (!block) return 1;
+      const part = box.height ? Math.min((16 - box.top) / box.height, .999) : 0;
+      return block.start + Math.max(part, 0) * (block.end - block.start + 1);
+    }
+
+    document.addEventListener('scrollend', () => place.postMessage(lineAtTop()));
 
     function scrollToHeading(name) {
       const seen = {};
@@ -230,6 +323,6 @@ enum PreviewPageService {
       }
     }
 
-    Object.assign(globalThis, { show, scrollToLine });
+    Object.assign(globalThis, { show, scrollToLine, showFindMark, beginClearingFindMark, endClearingFindMark });
     """#
 }

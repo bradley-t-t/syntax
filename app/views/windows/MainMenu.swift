@@ -4,46 +4,171 @@ import AppKit
 enum MainMenu {
     static func make() -> NSMenu {
         let main = NSMenu()
-
-        let app = addMenu("Syntax", to: main)
-        app.addItem(withTitle: "About Syntax", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
-        app.addItem(.separator())
-        let services = NSMenu(title: "Services")
-        app.addItem(withTitle: "Services", action: nil, keyEquivalent: "").submenu = services
-        NSApp.servicesMenu = services
-        app.addItem(.separator())
-        app.addItem(withTitle: "Hide Syntax", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        app.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
-            .keyEquivalentModifierMask = [.command, .option]
-        app.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
-        app.addItem(.separator())
-        app.addItem(withTitle: "Quit Syntax", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-
-        let file = addMenu("File", to: main)
-        file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-
-        let edit = addMenu("Edit", to: main)
-        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
-        edit.addItem(.separator())
-        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-
-        let window = addMenu("Window", to: main)
-        window.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        window.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
-        window.addItem(.separator())
-        window.addItem(withTitle: "Bring All to Front", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
-        NSApp.windowsMenu = window
-
+        for menu in [appMenu(), fileMenu(), editMenu(), viewMenu(), windowMenu(), helpMenu()] {
+            add(menu, to: main)
+        }
         return main
     }
 
-    private static func addMenu(_ title: String, to main: NSMenu) -> NSMenu {
-        let menu = NSMenu(title: title)
-        main.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = menu
+    private static func appMenu() -> NSMenu {
+        let menu = NSMenu(title: "Syntax")
+        add("About Syntax", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), to: menu)
+        menu.addItem(.separator())
+        add("Settings…", #selector(AppDelegate.showSettings(_:)), ",", to: menu)
+        add("Default Editor…", #selector(AppDelegate.showDefaultEditorSettings(_:)), to: menu)
+        menu.addItem(.separator())
+        let services = NSMenu(title: "Services")
+        add(services, to: menu)
+        NSApp.servicesMenu = services
+        menu.addItem(.separator())
+        add("Hide Syntax", #selector(NSApplication.hide(_:)), "h", to: menu)
+        add("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option], to: menu)
+        add("Show All", #selector(NSApplication.unhideAllApplications(_:)), to: menu)
+        menu.addItem(.separator())
+        add("Quit Syntax", #selector(NSApplication.terminate(_:)), "q", to: menu)
         return menu
+    }
+
+    private static func fileMenu() -> NSMenu {
+        let menu = NSMenu(title: "File")
+        add("New", #selector(NSDocumentController.newDocument(_:)), "n", to: menu)
+        add("New Tab", #selector(NSResponder.newWindowForTab(_:)), "t", to: menu)
+        add("Open…", #selector(NSDocumentController.openDocument(_:)), "o", to: menu)
+        add("Open Folder…", #selector(SyntaxDocumentController.openFolder(_:)), "o", [.command, .shift], to: menu)
+        add("Quick Open…", #selector(EditorWindowController.quickOpen(_:)), "p", to: menu)
+        menu.addItem(.separator())
+        add("Close", #selector(NSWindow.performClose(_:)), "w", to: menu)
+        add("Save…", #selector(NSDocument.save(_:)), "s", to: menu)
+        add("Duplicate", #selector(NSDocument.duplicate(_:)), "s", [.command, .shift], to: menu)
+        add("Save As…", #selector(NSDocument.saveAs(_:)), "s", [.command, .shift, .option], to: menu).isAlternate = true
+        add("Rename…", #selector(NSDocument.rename(_:)), to: menu)
+        add("Move To…", #selector(NSDocument.move(_:)), to: menu)
+        add("Revert to Saved", #selector(NSDocument.revertToSaved(_:)), to: menu)
+        menu.addItem(.separator())
+        add("Page Setup…", #selector(NSDocument.runPageLayout(_:)), "p", [.command, .shift], to: menu)
+        add("Print…", #selector(NSDocument.printDocument(_:)), "p", [.command, .option], to: menu)
+        return menu
+    }
+
+    private static func editMenu() -> NSMenu {
+        let menu = NSMenu(title: "Edit")
+        add("Undo", Selector(("undo:")), "z", to: menu)
+        add("Redo", Selector(("redo:")), "z", [.command, .shift], to: menu)
+        menu.addItem(.separator())
+        add("Cut", #selector(NSText.cut(_:)), "x", to: menu)
+        add("Copy", #selector(NSText.copy(_:)), "c", to: menu)
+        add("Paste", #selector(NSText.paste(_:)), "v", to: menu)
+        add("Delete", #selector(NSText.delete(_:)), to: menu)
+        add("Select All", #selector(NSText.selectAll(_:)), "a", to: menu)
+        menu.addItem(.separator())
+        add(findMenu(), to: menu)
+        add("Go to Line…", #selector(EditorViewController.goToLine(_:)), "l", to: menu)
+        add("Toggle Comment", #selector(EditorViewController.toggleComment(_:)), "/", to: menu)
+        menu.addItem(.separator())
+        add(spellingMenu(), to: menu)
+        add(transformationsMenu(), to: menu)
+        add(speechMenu(), to: menu)
+        return menu
+    }
+
+    private static func findMenu() -> NSMenu {
+        let menu = NSMenu(title: "Find")
+        let items: [(String, NSTextFinder.Action, String, NSEvent.ModifierFlags)] = [
+            ("Find…", .showFindInterface, "f", .command),
+            ("Find and Replace…", .showReplaceInterface, "f", [.command, .option]),
+            ("Find Next", .nextMatch, "g", .command),
+            ("Find Previous", .previousMatch, "g", [.command, .shift]),
+            ("Use Selection for Find", .setSearchString, "e", .command)
+        ]
+        for (title, action, key, modifiers) in items {
+            add(title, #selector(NSResponder.performTextFinderAction(_:)), key, modifiers, to: menu).tag = action.rawValue
+        }
+        add("Jump to Selection", #selector(NSResponder.centerSelectionInVisibleArea(_:)), "j", to: menu)
+        return menu
+    }
+
+    private static func spellingMenu() -> NSMenu {
+        let menu = NSMenu(title: "Spelling and Grammar")
+        add("Show Spelling and Grammar", #selector(NSText.showGuessPanel(_:)), ":", to: menu)
+        add("Check Document Now", #selector(NSText.checkSpelling(_:)), ";", to: menu)
+        menu.addItem(.separator())
+        add("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:)), to: menu)
+        add("Check Grammar With Spelling", #selector(NSTextView.toggleGrammarChecking(_:)), to: menu)
+        return menu
+    }
+
+    private static func transformationsMenu() -> NSMenu {
+        let menu = NSMenu(title: "Transformations")
+        add("Make Upper Case", #selector(NSResponder.uppercaseWord(_:)), to: menu)
+        add("Make Lower Case", #selector(NSResponder.lowercaseWord(_:)), to: menu)
+        add("Capitalize", #selector(NSResponder.capitalizeWord(_:)), to: menu)
+        return menu
+    }
+
+    private static func speechMenu() -> NSMenu {
+        let menu = NSMenu(title: "Speech")
+        add("Start Speaking", #selector(NSTextView.startSpeaking(_:)), to: menu)
+        add("Stop Speaking", #selector(NSTextView.stopSpeaking(_:)), to: menu)
+        return menu
+    }
+
+    private static func viewMenu() -> NSMenu {
+        let menu = NSMenu(title: "View")
+        add("Show Sidebar", #selector(MainSplitViewController.showOrHideSidebar(_:)), "s", [.command, .control], to: menu)
+        menu.addItem(.separator())
+        add("Wrap Lines", #selector(EditorViewController.toggleWrapLines(_:)), to: menu)
+        add("Bigger Text", #selector(EditorViewController.increaseTextSize(_:)), "+", to: menu)
+        add("Smaller Text", #selector(EditorViewController.decreaseTextSize(_:)), "-", to: menu)
+        add("Default Text Size", #selector(EditorViewController.resetTextSize(_:)), "0", to: menu)
+        menu.addItem(.separator())
+        add(languageMenu(), to: menu)
+        menu.addItem(.separator())
+        add("Show Tab Bar", #selector(NSWindow.toggleTabBar(_:)), "t", [.command, .shift], to: menu)
+        add("Show All Tabs", #selector(NSWindow.toggleTabOverview(_:)), "\\", [.command, .shift], to: menu)
+        return menu
+    }
+
+    private static func languageMenu() -> NSMenu {
+        let menu = NSMenu(title: "Language")
+        for language in LanguageID.allCases {
+            add(language.displayName, #selector(MainSplitViewController.selectLanguage(_:)), to: menu)
+                .representedObject = language.rawValue
+        }
+        return menu
+    }
+
+    private static func windowMenu() -> NSMenu {
+        let menu = NSMenu(title: "Window")
+        add("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m", to: menu)
+        add("Zoom", #selector(NSWindow.performZoom(_:)), to: menu)
+        menu.addItem(.separator())
+        add("Show Previous Tab", #selector(NSWindow.selectPreviousTab(_:)), "\t", [.control, .shift], to: menu)
+        add("Show Next Tab", #selector(NSWindow.selectNextTab(_:)), "\t", .control, to: menu)
+        add("Move Tab to New Window", #selector(NSWindow.moveTabToNewWindow(_:)), to: menu)
+        add("Merge All Windows", #selector(NSWindow.mergeAllWindows(_:)), to: menu)
+        menu.addItem(.separator())
+        add("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)), to: menu)
+        NSApp.windowsMenu = menu
+        return menu
+    }
+
+    /// macOS puts its search field here, which finds every command by name.
+    private static func helpMenu() -> NSMenu {
+        let menu = NSMenu(title: "Help")
+        NSApp.helpMenu = menu
+        return menu
+    }
+
+    @discardableResult
+    private static func add(
+        _ title: String, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, to menu: NSMenu
+    ) -> NSMenuItem {
+        let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
+        item.keyEquivalentModifierMask = modifiers
+        return item
+    }
+
+    private static func add(_ submenu: NSMenu, to menu: NSMenu) {
+        menu.addItem(withTitle: submenu.title, action: nil, keyEquivalent: "").submenu = submenu
     }
 }

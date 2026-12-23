@@ -86,6 +86,33 @@ final class SidebarViewController: NSViewController {
         Task { await model.open(model.root) }
     }
 
+    /// The open folders, and how far the list is scrolled.
+    struct Place {
+        fileprivate var openFolders: [FolderNode]
+        /// Counted from the first row, because the space above it is not the same in every outline.
+        fileprivate var scrollOffset: CGFloat
+    }
+
+    var place: Place {
+        get {
+            let rows = (0..<outline.numberOfRows).compactMap(node(atRow:))
+            return Place(
+                openFolders: rows.filter { outline.isItemExpanded($0) },
+                scrollOffset: (outline.enclosingScrollView?.contentView.bounds.minY ?? 0) - outline.rect(ofRow: 0).minY
+            )
+        }
+        set {
+            let wanted = Set(newValue.openFolders.map(ObjectIdentifier.init))
+            for folder in place.openFolders.reversed() where !wanted.contains(ObjectIdentifier(folder)) { outline.collapseItem(folder) }
+            for folder in newValue.openFolders where !outline.isItemExpanded(folder) { outline.expandItem(folder) }
+            guard let scroll = outline.enclosingScrollView else { return }
+            view.layoutSubtreeIfNeeded()
+            let offset = newValue.scrollOffset + outline.rect(ofRow: 0).minY
+            scroll.contentView.scroll(to: NSPoint(x: scroll.contentView.bounds.minX, y: offset))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+    }
+
     /// Selects and reveals the open file; nil clears the selection.
     func selectFile(at url: URL?) {
         openFile = url
