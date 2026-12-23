@@ -7,6 +7,8 @@ final class EditorTextView: NSTextView {
     }
     var lineEnding: LineEnding = .lf
     var currentLineColor: NSColor = .clear
+    /// Called before each drawing.
+    var willDraw: (() -> Void)?
 
     private let storage: NSTextStorage
     private var brackets: [NSRange] = []
@@ -118,6 +120,11 @@ final class EditorTextView: NSTextView {
         let first = rowRect(at: max(line.location, visible.location))
         guard line.length > 0 else { return first }
         return first.union(rowRect(at: min(line.upperBound - 1, visible.upperBound)))
+    }
+
+    override func viewWillDraw() {
+        super.viewWillDraw()
+        willDraw?()
     }
 
     override func drawBackground(in rect: NSRect) {

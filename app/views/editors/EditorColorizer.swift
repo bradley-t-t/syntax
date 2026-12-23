@@ -4,9 +4,8 @@ import AppKit
 @MainActor
 final class EditorColorizer {
     private enum Signal {
-        case reset
         case edit(TextEdit)
-        case viewport
+        case check
     }
 
     var isEnabled = true {
@@ -24,7 +23,7 @@ final class EditorColorizer {
     var theme: Theme {
         didSet {
             painted = nil
-            viewportDidChange()
+            check()
         }
     }
 
@@ -35,10 +34,12 @@ final class EditorColorizer {
     private var revision = 0
     private var sentRevision = -1
     private var needsReset = false
-    private var viewportSignaled = false
+    private var isCheckSignaled = false
     private var painted: NSRange?
     private var painting: Task<Void, Never>?
     private var needsPaint = false
+    private var wasOnScreen = false
+    private var idleObserver: CFRunLoopObserver?
 
     init(highlighter: any HighlightProviding, textView: EditorTextView, layoutManager: NSLayoutManager, theme: Theme) {
         self.highlighter = highlighter
@@ -50,19 +51,31 @@ final class EditorColorizer {
         Task { [weak self] in
             for await signal in stream { await self?.handle(signal) }
         }
+        textView.willDraw = { [weak self] in self?.check() }
+        // No single event tells of every way that a window or its tab comes on screen. So this looks each time the main
+        // run loop has done its work, on the main thread.
+        idleObserver = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 0) { [weak self] _, _ in
+            MainActor.assumeIsolated {
+                if let self, self.isOnScreen != self.wasOnScreen { self.check() }
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), idleObserver, .commonModes)
     }
 
     isolated deinit {
+        CFRunLoopObserverInvalidate(idleObserver)
         signals.finish()
         painting?.cancel()
     }
 
     /// Starts over with the whole text, for a new language or once color is back on.
     func reset() {
+        // Color still on its way is for what was there before.
+        revision += 1
         painted = nil
-        guard isEnabled, !needsReset else { return }
+        guard isEnabled else { return }
         needsReset = true
-        signals.yield(.reset)
+        check()
     }
 
     func textDidChange(_ range: NSRange, replacement: String) {
@@ -72,10 +85,23 @@ final class EditorColorizer {
         signals.yield(.edit(TextEdit(range: range, replacement: replacement, revision: revision)))
     }
 
-    func viewportDidChange() {
-        guard isEnabled, !viewportSignaled else { return }
-        viewportSignaled = true
-        signals.yield(.viewport)
+    /// Asks for the color that the text on screen lacks. Call it whenever what is on screen may have changed.
+    func check() {
+        guard isEnabled, !isCheckSignaled else { return }
+        isCheckSignaled = true
+        signals.yield(.check)
+    }
+
+    /// macOS calls the window of a tab behind another one visible too.
+    private var isOnScreen: Bool {
+        guard let window = textView.window, window.isVisible, !textView.isHiddenOrHasHiddenAncestor else { return false }
+        return (window.tabGroup?.selectedWindow ?? window) === window
+    }
+
+    /// Remembers the answer, so any later change of it is noticed.
+    private func lookAtScreen() -> Bool {
+        wasOnScreen = isOnScreen
+        return wasOnScreen
     }
 
     private func clear() {
@@ -85,20 +111,24 @@ final class EditorColorizer {
 
     private func handle(_ signal: Signal) async {
         switch signal {
-        case .reset:
-            guard isEnabled, needsReset else { return }
-            needsReset = false
-            sentRevision = revision
-            painting?.cancel()
-            await highlighter.reset(text: textView.text as String, language: textView.language, revision: revision)
         case .edit(let edit):
             // A reset already carried the edits made before it was read.
             guard isEnabled, edit.revision > sentRevision else { return }
             sentRevision = edit.revision
             painting?.cancel()
             await highlighter.apply(edit)
-        case .viewport:
-            viewportSignaled = false
+        case .check:
+            isCheckSignaled = false
+            guard isEnabled, lookAtScreen() else {
+                painting?.cancel()
+                return
+            }
+            if needsReset {
+                needsReset = false
+                sentRevision = revision
+                painting?.cancel()
+                await highlighter.reset(text: textView.text as String, language: textView.language, revision: revision)
+            }
         }
         startPainting()
     }
@@ -125,7 +155,7 @@ final class EditorColorizer {
     }
 
     private func rangeToPaint() -> NSRange? {
-        guard isEnabled, !needsReset, sentRevision == revision else { return nil }
+        guard isEnabled, lookAtScreen(), !needsReset, sentRevision == revision else { return nil }
         let visible = textView.visibleRect
         guard visible.height > 0 else { return nil }
         if let painted, painted.union(textView.characterRange(in: visible)) == painted { return nil }

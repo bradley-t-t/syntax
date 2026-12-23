@@ -103,7 +103,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             self.pendingScroll = nil
             scroll(pendingScroll)
         }
-        colorizer.viewportDidChange()
+        colorizer.check()
     }
 
     /// Puts the cursor at the start of the line, counted from 1, and the line in the middle of the view.
@@ -162,7 +162,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     @objc private func didScroll(_ notification: Notification) {
         ruler.needsDisplay = true
-        colorizer.viewportDidChange()
+        colorizer.check()
         let line = textView.lineIndex.line(at: textView.characterRange(in: textView.unobscuredRect).location)
         guard line != topLine else { return }
         topLine = line
