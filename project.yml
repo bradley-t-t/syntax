@@ -46,6 +46,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.taylorurl.Syntax
         INFOPLIST_FILE: resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: resources/Syntax.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: app/models/documents/ConcurrentDocument.h
         ENABLE_APP_SANDBOX: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       configs:

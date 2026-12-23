@@ -1,7 +1,7 @@
 import AppKit
 import Synchronization
 
-final class TextDocument: NSDocument {
+final class TextDocument: ConcurrentDocument {
     /// Contents read off the main thread, waiting to be shown.
     private nonisolated let unshownContents = Mutex<FileContents?>(nil)
     // Written on the main thread only. Read off it only by `data(ofType:)`, while AppKit holds the main thread still.
@@ -103,8 +103,14 @@ final class TextDocument: NSDocument {
 
     /// AppKit calls this off the main thread when it reads a draft back after a relaunch.
     nonisolated override func updateChangeCount(_ change: NSDocument.ChangeType) {
-        super.updateChangeCount(change)
-        if Thread.isMainThread { MainActor.assumeIsolated { didCount(change) } }
+        guard Thread.isMainThread else {
+            Task { @MainActor in self.updateChangeCount(change) }
+            return
+        }
+        MainActor.assumeIsolated {
+            super.updateChangeCount(change)
+            didCount(change)
+        }
     }
 
     /// An edit makes a preview tab stay.
@@ -237,7 +243,16 @@ final class TextDocument: NSDocument {
                 self.fileModificationDate = replacement.modified
                 self.watchReplacedFile(of: replacement)
             }
-            completionHandler(error)
+            // AppKit's own sheet would hold this save open, and a second Save waits for it in a loop where no sheet can be answered.
+            let isConflict = url == self.fileURL && (error as? CocoaError)?.code == Self.changedByAnotherApp
+            let isAutosave = saveOperation == .autosaveInPlaceOperation || saveOperation == .autosaveElsewhereOperation
+            completionHandler(isConflict || (error != nil && !isAutosave) ? CocoaError(.userCancelled) : error)
+            if isConflict, !isAutosave {
+                // Saves if only the date was new, and asks otherwise.
+                self.onceNothingWaits { self.save(nil) }
+            } else if let error, !isAutosave {
+                self.tell(error)
+            }
             if error == nil { self.showPageWhenSaved() }
             // A failed save is tried again, as there may be room by then.
             if error != nil, self.hasUnautosavedChanges { self.saveAfterPause(of: Self.longestTimeUnsaved) }
@@ -245,6 +260,9 @@ final class TextDocument: NSDocument {
             self.checkForDiskChange(reading: true)
         }
     }
+
+    /// What AppKit answers a save with when the file has another date than the document. Its headers do not name it.
+    private static let changedByAnotherApp = CocoaError.Code(rawValue: 67000)
 
     /// The document's own file is swapped for the new one, so whatever another app wrote there meanwhile is never lost.
     nonisolated override func writeSafely(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType) throws {
@@ -255,7 +273,8 @@ final class TextDocument: NSDocument {
         fileState.withLock { $0.dataToWrite = data }
         defer { fileState.withLock { $0.dataToWrite = nil } }
         let state = fileState.withLock { $0 }
-        if saveOperation != .saveAsOperation, url == fileURL, let known = state.known {
+        let known = saveOperation != .saveAsOperation && url == fileURL ? state.known : nil
+        if let known {
             unblockUserInteraction()
             do {
                 if let replacement = try FileReplacementService.replace(url, with: data, expecting: known, keepingVersion: state.needsVersion) {
@@ -271,7 +290,16 @@ final class TextDocument: NSDocument {
                 throw CocoaError(.userCancelled)
             }
         }
-        try super.writeSafely(to: url, ofType: typeName, for: saveOperation)
+        do {
+            try super.writeSafely(to: url, ofType: typeName, for: saveOperation)
+        } catch let error as CocoaError where error.code == .fileWriteInvalidFileName {
+            // AppKit writes to a longer name first, and the volume may take none.
+            do {
+                guard try FileReplacementService.move(data, to: url, expecting: known) else { throw error }
+            } catch is FileReplacementService.ChangedMeanwhile {
+                throw CocoaError(.userCancelled)
+            }
+        }
         fileState.withLock { $0.known = ContentDigest(of: data) }
     }
 
@@ -306,11 +334,22 @@ final class TextDocument: NSDocument {
         }
     }
 
+    /// Says why something the user asked for failed, unless a sheet is still saying so.
+    private func tell(_ error: any Error) {
+        if windowForSheet?.attachedSheet == nil { toldFailures = [] }
+        tellOnce(error)
+    }
+
     private func tellOnce(_ error: any Error) {
         let error = error as NSError
         guard error.domain != NSCocoaErrorDomain || error.code != NSUserCancelledError, let window = windowForSheet,
               toldFailures.insert("\(error.domain) \(error.code)").inserted else { return }
-        presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)
+        onceNothingWaits { self.presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil) }
+    }
+
+    /// AppKit waits for an earlier save in a modal loop, which never ends if a sheet begins or ends in it. The default mode comes after it.
+    private func onceNothingWaits(_ action: @escaping @MainActor () -> Void) {
+        RunLoop.main.perform(inModes: [.default]) { MainActor.assumeIsolated { action() } }
     }
 
     private var currentContents: FileContents {
@@ -386,8 +425,13 @@ final class TextDocument: NSDocument {
     private func keep(_ data: Data, for url: URL) throws {
         let copy = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: copy) }
-        try data.write(to: copy)
-        try FileReplacementService.keep(copy, for: url)
+        do {
+            try data.write(to: copy)
+            try FileReplacementService.keep(copy, for: url)
+        } catch let error as CocoaError {
+            // The file the user knows, not the copy.
+            throw CocoaError(error.code, userInfo: [NSURLErrorKey: url, NSFilePathErrorKey: url.path, NSUnderlyingErrorKey: error])
+        }
     }
 
     override func close() {
@@ -455,8 +499,16 @@ final class TextDocument: NSDocument {
     }
 
     private func askAboutDiskChange() {
-        guard !isAskingAboutDiskChange, let url = fileURL, let window = windowForSheet else { return }
+        guard !isAskingAboutDiskChange, fileURL != nil, windowForSheet != nil else { return }
         isAskingAboutDiskChange = true
+        onceNothingWaits { self.showDiskChangeAlert() }
+    }
+
+    private func showDiskChangeAlert() {
+        guard let url = fileURL, let window = windowForSheet else {
+            isAskingAboutDiskChange = false
+            return
+        }
         let alert = NSAlert()
         alert.messageText = "Another app changed “\(url.lastPathComponent)”."
         alert.informativeText = """
@@ -467,11 +519,13 @@ final class TextDocument: NSDocument {
         alert.addButton(withTitle: "Keep My Edits")
         alert.addButton(withTitle: "Load Changed File")
         alert.beginSheetModal(for: window) { response in
-            self.isAskingAboutDiskChange = false
-            switch response {
-            case .alertFirstButtonReturn: self.replaceChangedFile(at: url)
-            case .alertSecondButtonReturn: self.loadChangedFile(at: url)
-            default: break
+            self.onceNothingWaits {
+                self.isAskingAboutDiskChange = false
+                switch response {
+                case .alertFirstButtonReturn: self.replaceChangedFile(at: url)
+                case .alertSecondButtonReturn: self.loadChangedFile(at: url)
+                default: break
+                }
             }
         }
     }
@@ -485,7 +539,7 @@ final class TextDocument: NSDocument {
             }
             save(nil)
         } catch {
-            presentError(error)
+            tell(error)
         }
     }
 

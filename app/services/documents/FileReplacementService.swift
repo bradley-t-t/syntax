@@ -88,6 +88,26 @@ enum FileReplacementService {
         }
     }
 
+    /// Writes the file elsewhere on its volume under a short name and moves it into place. False, with nothing changed, where that fails.
+    static func move(_ data: Data, to url: URL, expecting known: ContentDigest?) throws(ChangedMeanwhile) -> Bool {
+        let manager = FileManager.default
+        let file = url.resolvingSymlinksInPath()
+        guard let folder = try? manager.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: file, create: true)
+        else { return false }
+        defer { try? manager.removeItem(at: folder) }
+        let copy = folder.appending(path: "copy")
+        let replaces = manager.fileExists(atPath: file.path)
+        // Its attributes and dates go along.
+        guard !replaces || copyfile(file.path, copy.path, nil, copyfile_flags_t(COPYFILE_ALL)) == 0,
+              replaces || manager.createFile(atPath: copy.path, contents: nil),
+              (try? overwrite(copy, with: data)) != nil
+        else { return false }
+        if replaces, let known {
+            guard let handle = try? FileHandle(forReadingFrom: file), ContentDigest(of: handle) == known else { throw ChangedMeanwhile() }
+        }
+        return rename(copy.path, file.path) == 0
+    }
+
     /// Keeps `copy` as a version of `file`, or beside it where the volume has no versions.
     static func keep(_ copy: URL, for file: URL) throws {
         do {

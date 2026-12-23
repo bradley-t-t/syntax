@@ -234,14 +234,17 @@ final class SyntaxDocumentController: NSDocumentController, FileOpening {
         leftOpen = OpenWindows.afterCrash()
     }
 
-    /// Opens what was open before a crash and macOS did not bring back.
+    /// Opens what was open before a crash and macOS did not bring back, or a new document when nothing came back.
     func reopenWindows() {
-        guard let groups = leftOpen?.groups else { return }
         Task {
-            for group in groups { await reopen(group) }
-            leftOpen = nil
-            OpenWindows.didReopen()
-            windowsDidChange()
+            if let groups = leftOpen?.groups {
+                for group in groups { await reopen(group) }
+                leftOpen = nil
+                OpenWindows.didReopen()
+                windowsDidChange()
+            }
+            // AppKit opens none when it had windows to restore, even if every file is gone.
+            if editorWindows.isEmpty { newDocument(nil) }
         }
     }
 
