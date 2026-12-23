@@ -125,6 +125,8 @@ enum MainMenu {
         menu.addItem(.separator())
         add("Show Tab Bar", #selector(NSWindow.toggleTabBar(_:)), "t", [.command, .shift], to: menu)
         add("Show All Tabs", #selector(NSWindow.toggleTabOverview(_:)), "\\", [.command, .shift], to: menu)
+        menu.addItem(.separator())
+        add("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control], to: menu)
         return menu
     }
 

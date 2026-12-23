@@ -95,18 +95,6 @@ final class DefaultEditorService {
     /// Stays set for as long as macOS waits for an answer from the user.
     private(set) var progress: Progress?
 
-    /// True when every recommended kind opens in Syntax.
-    var isDefaultEditor: Bool {
-        withSamples { samples in
-            Self.recommendedKinds.flatMap(\.types).allSatisfy { (findOpeners(of: $0, samples: samples) ?? []).allSatisfy(isSyntax) }
-        }
-    }
-
-    /// Shows the kinds to choose from. Nothing changes until the user presses the button there.
-    func makeDefaultEditor() async {
-        SettingsWindowController.shared.showDefaultEditor()
-    }
-
     /// Asks macOS about one type at a time, so its questions never stack up. Nil when there was nothing to ask.
     func makeDefault(for kinds: [FileKind]) async -> Outcome? {
         guard progress == nil else { return nil }

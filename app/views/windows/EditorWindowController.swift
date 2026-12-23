@@ -38,6 +38,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         window.tabbingMode = .preferred
         window.backgroundColor = Theme.standard.background
         window.titlebarAppearsTransparent = true
+        window.registerForDraggedTypes([.fileURL])
         window.minSize = NSSize(width: MainSplitViewController.paneMinimum, height: 240)
         window.setContentSize(NSSize(width: 960, height: 640))
         super.init(window: window)
@@ -62,6 +63,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             if document == nil { isPreview = false }
             applyRestoration()
             updateTitle()
+            // The sidebar keeps the keyboard while files are looked at from there.
+            if document != nil, window?.firstResponder === window { content.focus() }
         }
     }
 
@@ -227,6 +230,33 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         guard let path = state.decodeObject(of: NSString.self, forKey: folderKey) as String? else { return nil }
         let url = URL(filePath: path, directoryHint: .isDirectory)
         return (try? FileKindService.kind(of: url)) == .folder ? url : nil
+    }
+}
+
+// MARK: - Files dragged in
+
+/// The window hands its drags to its delegate. A view that takes drags of its own passes on the ones with files.
+extension EditorWindowController: NSDraggingDestination {
+    func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        sender.draggedFiles.isEmpty ? [] : .copy
+    }
+
+    func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        let files = sender.draggedFiles
+        guard !files.isEmpty else { return false }
+        NSApp.activate()
+        // From here on they open as they do from Finder: beside others of their folder, or in another window.
+        window?.makeKeyAndOrderFront(nil)
+        for file in files { opener.openFile(at: file, asPreview: false) }
+        return true
+    }
+}
+
+@MainActor
+extension NSDraggingInfo {
+    /// The files and folders dragged from another app.
+    var draggedFiles: [URL] {
+        draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     }
 }
 

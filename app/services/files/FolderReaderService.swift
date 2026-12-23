@@ -6,6 +6,19 @@ enum FolderReaderService {
         case missing, unreadable
     }
 
+    /// Changes whenever something is added to the folder or taken from it, and whenever the folder itself is moved or renamed.
+    struct Stamp: Equatable {
+        let fileID: UInt64
+        private let seconds: Int
+        private let nanoseconds: Int
+
+        fileprivate init(_ status: stat) {
+            fileID = status.st_ino
+            seconds = status.st_ctimespec.tv_sec
+            nanoseconds = status.st_ctimespec.tv_nsec
+        }
+    }
+
     private static let hidden: Set<String> = [".", "..", ".git", ".DS_Store"]
 
     /// Folders first, then by name with numbers in order. Runs off the main thread.
@@ -36,6 +49,11 @@ enum FolderReaderService {
             }
         }
         return errno == 0 ? .success(entries) : .failure(failure())
+    }
+
+    nonisolated static func stamp(ofFolderAt path: String) -> Stamp? {
+        var status = stat()
+        return lstat(path, &status) == 0 ? Stamp(status) : nil
     }
 
     nonisolated static func realPath(of path: String) -> String? {

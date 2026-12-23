@@ -39,10 +39,11 @@ final class StatusBarView: NSView {
         NSSize(width: NSView.noIntrinsicMetric, height: Self.height)
     }
 
-    override var wantsUpdateLayer: Bool { true }
-
-    override func updateLayer() {
-        layer?.backgroundColor = Theme.standard.background.cgColor
+    override func draw(_ dirtyRect: NSRect) {
+        Theme.standard.background.setFill()
+        bounds.fill()
+        NSColor.separatorColor.setFill()
+        NSRect(x: 0, y: bounds.maxY - 1, width: bounds.width, height: 1).fill(using: .sourceOver)
     }
 
     private func addControls() {
@@ -85,21 +86,14 @@ final class StatusBarView: NSView {
             button.contentTintColor = Theme.standard.gutterText
         }
 
-        let separator = NSBox()
-        separator.boxType = .separator
         let bar = NSStackView()
         bar.setViews([position], in: .leading)
         bar.setViews([encoding, language, lineEnding], in: .trailing)
         bar.spacing = 12
-        for subview in [separator, bar] {
-            subview.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(subview)
-        }
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(bar)
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: Self.height),
-            separator.topAnchor.constraint(equalTo: topAnchor),
-            separator.leadingAnchor.constraint(equalTo: leadingAnchor),
-            separator.trailingAnchor.constraint(equalTo: trailingAnchor),
             bar.topAnchor.constraint(equalTo: topAnchor, constant: 1),
             bar.bottomAnchor.constraint(equalTo: bottomAnchor),
             bar.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),

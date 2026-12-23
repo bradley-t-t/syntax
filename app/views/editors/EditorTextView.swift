@@ -9,10 +9,16 @@ final class EditorTextView: NSTextView {
     var currentLineColor: NSColor = .clear
     /// Called before each drawing.
     var willDraw: (() -> Void)?
+    var matchDidChange: (() -> Void)?
 
     private let storage: NSTextStorage
     private var brackets: [NSRange] = []
     private var isFindReplacing = false
+    /// The last range scrolled to while the find bar is open: its match, which it selects only as it closes.
+    /// Others scroll to ranges too, so it is shown and never selected.
+    private var match: NSRange? {
+        didSet { if match != oldValue { matchDidChange?() } }
+    }
 
     /// The live text. Reading `string` would copy all of it.
     var text: NSString { storage.mutableString }
@@ -20,6 +26,9 @@ final class EditorTextView: NSTextView {
     var isProse: Bool { language == .markdown || language == .plainText }
 
     var cursorLine: Int { lineIndex.line(at: selectedRange().location) }
+
+    /// The place the status bar and the line numbers point out: the match on show in the find bar, or the cursor.
+    var pointedOffset: Int { min((match ?? selectedRange()).location, lineIndex.length) }
 
     init(storage: NSTextStorage, container: NSTextContainer) {
         self.storage = storage
@@ -92,6 +101,16 @@ final class EditorTextView: NSTextView {
         scrollView.reflectScrolledClipView(clip)
     }
 
+    override func scrollRangeToVisible(_ range: NSRange) {
+        super.scrollRangeToVisible(range)
+        if range.length > 0, enclosingScrollView?.isFindBarVisible == true { match = range }
+    }
+
+    override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        match = nil
+    }
+
     /// The first row of a line, as wide as the view.
     func firstRowRect(ofLine line: Int) -> NSRect {
         rowRect(at: lineIndex.start(ofLine: line))
@@ -114,7 +133,7 @@ final class EditorTextView: NSTextView {
 
     /// The rows of the cursor's line within `visible`, or nothing while text is selected or the line is elsewhere.
     func currentLineRect(visible: NSRange) -> NSRect? {
-        guard selectedRange().length == 0 else { return nil }
+        guard selectedRange().length == 0, match == nil else { return nil }
         let line = lineIndex.range(ofLine: cursorLine)
         guard line.location <= visible.upperBound, line.upperBound >= visible.location else { return nil }
         let first = rowRect(at: max(line.location, visible.location))
@@ -195,7 +214,33 @@ final class EditorTextView: NSTextView {
         apply(LineEditUtility.toggleComment(selectedLines(), in: text, style: style))
     }
 
-    // Files dragged in are left to the window, which opens them. Drags are still matched by the old name for text.
+    /// The window opens files dragged in. They come here first, because Finder sends their names along as text.
+    private func opener(of drag: any NSDraggingInfo) -> (any NSDraggingDestination)? {
+        drag.draggedFiles.isEmpty ? nil : window?.delegate as? any NSDraggingDestination
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        opener(of: sender)?.draggingEntered?(sender) ?? super.draggingEntered(sender)
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        opener(of: sender)?.draggingEntered?(sender) ?? super.draggingUpdated(sender)
+    }
+
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        opener(of: sender) != nil || super.prepareForDragOperation(sender)
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        opener(of: sender)?.performDragOperation?(sender) ?? super.performDragOperation(sender)
+    }
+
+    override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) {
+        if let sender, opener(of: sender) != nil { return }
+        super.concludeDragOperation(sender)
+    }
+
+    // Drags are matched by the old name for text.
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
         [.string, NSPasteboard.PasteboardType("NSStringPboardType")]
     }
@@ -229,6 +274,7 @@ final class EditorTextView: NSTextView {
 
     override func didChangeText() {
         isFindReplacing = false
+        match = nil
         super.didChangeText()
     }
 

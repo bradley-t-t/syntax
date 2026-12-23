@@ -52,6 +52,7 @@ enum PreviewPageService {
       pre { white-space: pre-wrap; }
       pre, img { break-inside: avoid; }
       .together { break-inside: avoid; }
+      main > .together:first-child > :first-child { margin-top: 0; }
       .together.leads { padding-bottom: 100px; margin-bottom: -100px; }
     }
     </style>
@@ -103,10 +104,11 @@ enum PreviewPageService {
     li::marker { color: var(--quiet); font-variant-numeric: tabular-nums; }
     li:has(> input), li:has(> p:first-child > input) { list-style: none; }
     input[type=checkbox] { appearance: none; box-sizing: border-box; width: 15px; height: 15px; margin: 0 .5em 0 -1.5em;
-      vertical-align: -2px; border: 1.5px solid var(--quiet); border-radius: 4px; }
+      vertical-align: -2px; border: 1.5px solid var(--quiet); border-radius: 4px;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     input[type=checkbox]:checked { border-color: var(--link); background: var(--link); }
-    input[type=checkbox]:checked::before { content: ""; display: block; width: 12px; height: 12px; background: var(--background);
-      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.8 6.3l2.2 2.2 4.2-5' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+    input[type=checkbox]:checked::before { content: ""; display: block; box-sizing: border-box; width: 5.5px; height: 9px;
+      margin: .5px auto 0; border: solid var(--background); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 
     code { font: .88em/1.5 ui-monospace, monospace; }
     :not(pre) > code { padding: .15em .4em; border-radius: 5px; background: var(--fill); box-shadow: 0 0 0 .5px var(--line); }

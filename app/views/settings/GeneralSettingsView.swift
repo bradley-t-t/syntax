@@ -11,11 +11,13 @@ struct GeneralSettingsView: View {
         Form {
             Section {
                 LabeledContent("Text size") {
-                    Stepper("\(textSize.formatted()) pt", value: $textSize, in: 9...36)
-                        .accessibilityLabel("Text size")
+                    HStack {
+                        Text("\(textSize.formatted()) pt").foregroundStyle(Color.primary)
+                        Stepper("Text size", value: $textSize, in: 9...36).labelsHidden()
+                    }
                 }
                 Picker("Wrap lines", selection: $wrapLines) {
-                    Text("In Markdown and plain text").tag(Bool?.none)
+                    Text("In Plain Text").tag(Bool?.none)
                     Text("Always").tag(Bool?.some(true))
                     Text("Never").tag(Bool?.some(false))
                 }

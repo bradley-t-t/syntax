@@ -61,7 +61,6 @@ struct DefaultEditorSettingsView: View {
 
     private func row(for kind: FileKind) -> some View {
         let isDone = service.isDone(kind)
-        let count = service.typesToAsk(for: kind).count
         return HStack(alignment: .firstTextBaseline, spacing: 16) {
             Toggle(isOn: isDone ? .constant(true) : isChosen(kind)) {
                 Text(kind.name).foregroundStyle(Color(nsColor: isDone ? .disabledControlTextColor : .labelColor))
@@ -76,9 +75,11 @@ struct DefaultEditorSettingsView: View {
             .disabled(isDone || isRunning)
             .help(currentApps(for: kind, showsAllExtensions: true))
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(isDone ? "Syntax" : "\(count) \(count == 1 ? "question" : "questions")")
-                .foregroundStyle(.secondary)
-                .fixedSize()
+            if isDone {
+                Text("Syntax")
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -117,8 +118,8 @@ struct DefaultEditorSettingsView: View {
     }
 
     /// Done kinds are drawn ticked, whether or not they were chosen.
-    private var hasTickedRow: Bool {
-        DefaultEditorService.kinds.contains { chosen.contains($0.id) || service.isDone($0) }
+    private var tickedCount: Int {
+        DefaultEditorService.kinds.count { chosen.contains($0.id) || service.isDone($0) }
     }
 
     private var questionCount: Int {
@@ -130,23 +131,23 @@ struct DefaultEditorSettingsView: View {
     private var status: String {
         if let progress = service.progress {
             return progress.isStopping
-                ? "Stopping after this question."
-                : "Question \(progress.number) of \(progress.total): \(progress.kind.name)"
+                ? "Stopping after this confirmation."
+                : "Confirmation \(progress.number) of \(progress.total): \(progress.kind.name)"
         }
         if let outcome { return text(for: outcome) }
-        if questionCount > 0 { return "\(fileTypes(questionCount)) selected" }
-        return hasTickedRow ? "The selected files open in Syntax." : "No file types selected"
+        if questionCount == 0, tickedCount > 0 { return "The selected files open in Syntax." }
+        return "\(tickedCount == 0 ? "No" : "\(tickedCount)") \(tickedCount == 1 ? "kind" : "kinds") of file selected"
     }
 
     private var guidance: String {
         if let progress = service.progress {
-            return progress.isStopping ? "The question from macOS is still open." : "Choose Use “Syntax” when macOS asks."
+            return progress.isStopping ? "The confirmation from macOS is still open." : "Choose Use “Syntax” when macOS asks."
         }
         return switch questionCount {
         case 0 where DefaultEditorService.kinds.allSatisfy(service.isDone): "Every kind of file in the list opens in Syntax."
-        case 0: "Select \(hasTickedRow ? "more" : "the") files that Syntax should open."
-        case 1: "macOS may ask 1 question. Choose Use “Syntax”."
-        default: "macOS asks up to \(questionCount) questions, one for each file type. Choose Use “Syntax” in each."
+        case 0: "Select \(tickedCount > 0 ? "more" : "the") files that Syntax should open."
+        case 1: "macOS will ask you to confirm. Choose Use “Syntax”."
+        default: "macOS will ask you to confirm up to \(questionCount) times. Choose Use “Syntax” each time."
         }
     }
 
@@ -202,10 +203,6 @@ struct DefaultEditorSettingsView: View {
     private func displayName(of app: URL) -> String {
         let name = FileManager.default.displayName(atPath: app.path)
         return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
-    }
-
-    private func fileTypes(_ count: Int) -> String {
-        "\(count) file \(count == 1 ? "type" : "types")"
     }
 
     // MARK: Actions

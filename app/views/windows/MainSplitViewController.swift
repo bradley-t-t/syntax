@@ -21,6 +21,7 @@ final class MainSplitViewController: NSSplitViewController {
     private let opener: any FileOpening
     private let status = StatusBarModel()
     private let pane: DocumentPaneViewController
+    private var folder: FolderModel?
     private var sidebar: SidebarViewController?
     private var sidebarItem: NSSplitViewItem?
     private var editor: EditorViewController?
@@ -59,6 +60,9 @@ final class MainSplitViewController: NSSplitViewController {
         sidebarItem = nil
         sidebarMadeWay = false
         pendingSidebarPlace = nil
+        self.folder = folder
+        folder?.addObserver(self)
+        updateHint()
         guard let folder else { return }
         let sidebar = SidebarViewController(model: folder, opener: opener)
         let item = NSSplitViewItem(sidebarWithViewController: sidebar)
@@ -76,6 +80,15 @@ final class MainSplitViewController: NSSplitViewController {
         applyPendingSidebarWidth()
         makeRoom()
         selectDocumentInSidebar()
+    }
+
+    /// The sidebar says why a folder cannot be read, and that it is empty.
+    private func updateHint() {
+        pane.hint = switch folder?.root {
+        case let root? where root.contents == .read:
+            root.children.isEmpty ? (sidebarItem?.isCollapsed == true ? "This folder is empty." : "") : "Choose a file in the sidebar, or press ⌘P to find one."
+        default: ""
+        }
     }
 
     func show(document: TextDocument?) {
@@ -117,8 +130,8 @@ final class MainSplitViewController: NSSplitViewController {
         if let page { page.focus() } else if let textView = document?.textView { view.window?.makeFirstResponder(textView) }
     }
 
+    /// A page has no cursor and opens where it always does.
     func moveCursor(to position: CursorPosition) {
-        if let page { return page.scrollToLine(Double(position.line)) }
         editor?.moveCursor(to: position)
     }
 
@@ -174,6 +187,7 @@ final class MainSplitViewController: NSSplitViewController {
 
     override func splitViewDidResizeSubviews(_ notification: Notification) {
         super.splitViewDidResizeSubviews(notification)
+        updateHint()
         view.window?.invalidateRestorableState()
     }
 
@@ -280,6 +294,10 @@ extension MainSplitViewController: EditorViewControllerDelegate {
     func editor(_ editor: EditorViewController, didMoveTo position: CursorPosition) {
         status.position = position
     }
+}
 
-    func editor(_ editor: EditorViewController, didScrollToLine line: Int) {}
+extension MainSplitViewController: FolderModelObserver {
+    func folder(_ node: FolderNode, didRemove removed: IndexSet, insert inserted: IndexSet) { updateHint() }
+
+    func folderDidChangeContents(_ node: FolderNode) { updateHint() }
 }

@@ -56,6 +56,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         super.init(nibName: nil, bundle: nil)
         identifier = NSUserInterfaceItemIdentifier("editor")
 
+        scrollView.contentView = EditorClipView()
         // Outside a scroll view the text view grows upward from its origin.
         scrollView.documentView = textView
         textView.setFrameOrigin(.zero)
@@ -65,6 +66,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         updateLayoutMode()
         textStorage.addLayoutManager(layoutManager)
         textView.delegate = self
+        textView.matchDidChange = { [weak self] in self?.showPosition() }
 
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
@@ -106,11 +108,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         colorizer.check()
     }
 
-    /// Puts the cursor at the start of the line, counted from 1, and the line in the middle of the view.
-    func scrollToLine(_ line: Int) {
-        moveCursor(to: CursorPosition(line: line, column: 1))
-    }
-
+    /// Puts the line in the middle of the view.
     func moveCursor(to position: CursorPosition) {
         let line = min(max(1, position.line), textView.lineIndex.lineCount)
         let content = textView.lineIndex.contentRange(ofLine: line, in: textView.text)
@@ -123,7 +121,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     }
 
     private var cursorPosition: CursorPosition {
-        let cursor = textView.selectedRange().location
+        let cursor = textView.pointedOffset
         let line = textView.lineIndex.line(at: cursor)
         let start = textView.lineIndex.start(ofLine: line)
         let before = NSRange(location: start, length: cursor - start)
@@ -167,7 +165,6 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         guard line != topLine else { return }
         topLine = line
         invalidateRestorableState()
-        delegate?.editor(self, didScrollToLine: line)
     }
 
     override func encodeRestorableState(with coder: NSCoder) {
@@ -215,9 +212,13 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
+        invalidateRestorableState()
+        showPosition()
+    }
+
+    private func showPosition() {
         textView.updateSelectionHighlights()
         ruler.needsDisplay = true
-        invalidateRestorableState()
         delegate?.editor(self, didMoveTo: cursorPosition)
     }
 

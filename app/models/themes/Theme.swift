@@ -15,6 +15,7 @@ struct Theme: Sendable {
     private let function = Self.dynamicColor { $0.function }
     private let property = Self.dynamicColor { $0.property }
     private let number = Self.dynamicColor { $0.number }
+    private let constant = Self.dynamicColor { $0.constant }
     private let string = Self.dynamicColor { $0.string }
 
     func color(for kind: TokenKind) -> NSColor {
@@ -25,7 +26,8 @@ struct Theme: Sendable {
         case .type, .emphasis: type
         case .function, .link: function
         case .property, .attribute: property
-        case .number, .constant: number
+        case .number: number
+        case .constant: constant
         case .string, .code: string
         }
     }

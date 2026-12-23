@@ -61,13 +61,13 @@ final class LineNumberRulerView: NSRulerView {
             NSRect(x: 0, y: current.minY + offset, width: bounds.width, height: current.height).fill()
         }
 
-        let cursorLine = textView.cursorLine
+        let pointedLine = index.line(at: textView.pointedOffset)
         for line in index.lines(in: shown) {
             let row = textView.firstRowRect(ofLine: line)
             let label = String(line) as NSString
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: font,
-                .foregroundColor: line == cursorLine ? theme.text : theme.gutterText,
+                .foregroundColor: line == pointedLine ? theme.text : theme.gutterText,
             ]
             let width = label.size(withAttributes: attributes).width
             let top = row.minY + offset + layoutManager.baseline - font.ascender.rounded(.up)

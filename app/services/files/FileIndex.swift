@@ -6,11 +6,15 @@ actor FileIndex {
 
     /// True once there were more files than the limit; the ones nearest the root are kept.
     private(set) var isStopped = false
-    private(set) var count = 0
+    private var count = 0
 
     private struct Folder {
+        var stamp: FolderReaderService.Stamp?
         var files: [String: IndexedFile] = [:]
-        var subfolders: [String: UInt64] = [:]
+        var subfolders: Set<String> = []
+        /// False once the folder has changed since everything below it was read. It may have been moved away and back,
+        /// and what changed below it meanwhile was reported under another path.
+        var isProven = true
     }
 
     private static let skipped: Set<String> = [".git", "node_modules", ".build", "DerivedData"]
@@ -19,6 +23,7 @@ actor FileIndex {
     /// By path from the root, which is the empty string.
     private var folders: [String: Folder] = [:]
     private var isBuilt = false
+    private var isFillingUp = false
     private var pending: [FolderChange] = []
     private var updating: Task<Void, Never>?
 
@@ -27,10 +32,13 @@ actor FileIndex {
     }
 
     /// Reads the whole folder the first time and returns when the index is up to date. Searches made meanwhile see what is there so far.
+    /// Files that were over the limit are read here once others are gone, because reading them at every change would never end in a busy folder.
     func build() async {
         if !isBuilt {
             isBuilt = true
             pending.append(FolderChange(path: rootPath, isRecursive: true))
+        } else {
+            isFillingUp = isStopped
         }
         await catchUp()
     }
@@ -44,7 +52,7 @@ actor FileIndex {
     /// One task makes every change, so two never work on the same folders at once.
     private func catchUp() async {
         let updating = updating ?? Task {
-            while !pending.isEmpty {
+            while !pending.isEmpty || isFillingUp {
                 // A folder being filled reports itself thousands of times; one read covers them all.
                 let changes = Dictionary(pending.map { ($0.path, $0.isRecursive) }, uniquingKeysWith: { $0 || $1 })
                 pending = []
@@ -53,8 +61,9 @@ actor FileIndex {
                     await read(path, isRecursive: isRecursive)
                     await Task.yield()
                 }
-                // Files that were over the limit fit once others are gone.
-                if pending.isEmpty, isStopped, count < Self.limit {
+                guard pending.isEmpty, isFillingUp else { continue }
+                isFillingUp = false
+                if count < Self.limit {
                     isStopped = false
                     await read("", isRecursive: true)
                 }
@@ -94,34 +103,45 @@ actor FileIndex {
         return a.file.path < b.file.path
     }
 
-    /// Reads a folder and every unread one below it, nearest first. A recursive read repeats the ones already read.
+    /// Reads a folder, every unread one below it, and every one that may have been moved, nearest first. A recursive read
+    /// repeats them all.
     private func read(_ path: String, isRecursive: Bool) async {
-        var queue = [path]
+        var queue = [(path: path, isRecursive: isRecursive)]
         var next = 0
         while next < queue.count {
-            let path = queue[next]
+            let (path, isRecursive) = queue[next]
             next += 1
-            read(path)
-            for name in folders[path]?.subfolders.keys.map(\.self) ?? [] {
+            let isSameFolder = read(path, provesBelow: isRecursive)
+            for name in folders[path]?.subfolders ?? [] {
                 let subfolder = Self.join(path, name)
-                if folders[subfolder] == nil ? !isStopped : isRecursive { queue.append(subfolder) }
+                if let known = folders[subfolder] {
+                    guard isRecursive || !isSameFolder || !known.isProven || known.stamp != stamp(of: subfolder) else { continue }
+                } else if isStopped {
+                    continue
+                }
+                queue.append((subfolder, true))
             }
             // Lets a search in between folders.
             if next % 32 == 0 { await Task.yield() }
         }
     }
 
-    private func read(_ path: String) {
-        guard case .success(let entries) = FolderReaderService.entries(at: path.isEmpty ? rootPath : Self.join(rootPath, path)) else {
+    /// Returns whether it is still the folder that was read here before.
+    private func read(_ path: String, provesBelow: Bool) -> Bool {
+        // Taken first, so a folder that changes while it is read no longer matches.
+        let stamp = stamp(of: path)
+        guard case .success(let entries) = FolderReaderService.entries(at: fullPath(of: path)) else {
             remove(path)
-            return
+            return false
         }
         let old = folders[path] ?? Folder()
+        let isSameFolder = old.stamp?.fileID == stamp?.fileID
         count -= old.files.count
-        var folder = Folder()
+        var folder = Folder(stamp: stamp)
+        folder.isProven = provesBelow || !isSameFolder || (old.isProven && old.stamp == stamp)
         for entry in entries {
             if entry.isFolder {
-                if !entry.isLink, !Self.skipped.contains(entry.name) { folder.subfolders[entry.name] = entry.fileID }
+                if !entry.isLink, !Self.skipped.contains(entry.name) { folder.subfolders.insert(entry.name) }
             } else if count + folder.files.count < Self.limit {
                 folder.files[entry.name] = old.files[entry.name] ?? IndexedFile(path: Self.join(path, entry.name))
             } else {
@@ -130,15 +150,24 @@ actor FileIndex {
         }
         count += folder.files.count
         folders[path] = folder
-        for (name, fileID) in old.subfolders where folder.subfolders[name] != fileID {
+        for name in old.subfolders.subtracting(folder.subfolders) {
             remove(Self.join(path, name))
         }
+        return isSameFolder
+    }
+
+    private func stamp(of path: String) -> FolderReaderService.Stamp? {
+        FolderReaderService.stamp(ofFolderAt: fullPath(of: path))
+    }
+
+    private func fullPath(of path: String) -> String {
+        path.isEmpty ? rootPath : Self.join(rootPath, path)
     }
 
     private func remove(_ path: String) {
         guard let folder = folders.removeValue(forKey: path) else { return }
         count -= folder.files.count
-        for name in folder.subfolders.keys {
+        for name in folder.subfolders {
             remove(Self.join(path, name))
         }
     }
@@ -155,7 +184,7 @@ actor FileIndex {
         let slash = path.lastIndex(of: "/")
         let parent = slash.map { String(path[..<$0]) } ?? ""
         let name = slash.map { String(path[path.index(after: $0)...]) } ?? path
-        return folders[parent]?.subfolders[name] == nil ? nil : path
+        return folders[parent]?.subfolders.contains(name) == true ? path : nil
     }
 
     private static func join(_ folder: String, _ name: String) -> String {

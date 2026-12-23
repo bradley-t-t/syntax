@@ -3,13 +3,13 @@ import AppKit
 /// The editor above the status bar, a formatted page, or a hint when no file is open.
 final class DocumentPaneViewController: NSViewController {
     private let statusBar: StatusBarView
+    private let hintLabel = NSTextField(labelWithString: "")
     private var content: NSViewController?
 
-    private lazy var hint: NSTextField = {
-        let label = NSTextField(labelWithString: "Choose a file in the sidebar, or press Command-P to find one.")
-        label.textColor = .secondaryLabelColor
-        return label
-    }()
+    /// Shown while no file is open.
+    var hint = "" {
+        didSet { hintLabel.stringValue = hint }
+    }
 
     init(status: StatusBarModel) {
         statusBar = StatusBarView(model: status)
@@ -25,9 +25,10 @@ final class DocumentPaneViewController: NSViewController {
         view = NSView()
         view.clipsToBounds = true
         statusBar.translatesAutoresizingMaskIntoConstraints = false
-        hint.translatesAutoresizingMaskIntoConstraints = false
+        hintLabel.textColor = .secondaryLabelColor
+        hintLabel.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(statusBar)
-        view.addSubview(hint)
+        view.addSubview(hintLabel)
         // Weaker than the window's own size, so a long status line never keeps the window from narrowing.
         let trailing = statusBar.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         trailing.priority = .windowSizeStayPut - 1
@@ -35,9 +36,9 @@ final class DocumentPaneViewController: NSViewController {
             statusBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             trailing,
             statusBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            hint.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            hint.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            hint.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -40)
+            hintLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            hintLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            hintLabel.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -40)
         ])
         show(nil)
     }
@@ -48,7 +49,7 @@ final class DocumentPaneViewController: NSViewController {
         content?.removeFromParent()
         content = newContent
         statusBar.isHidden = !hasStatusBar
-        hint.isHidden = newContent != nil
+        hintLabel.isHidden = newContent != nil
         guard let newContent else { return }
         addChild(newContent)
         newContent.view.translatesAutoresizingMaskIntoConstraints = false

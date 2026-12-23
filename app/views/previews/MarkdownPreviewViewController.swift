@@ -26,6 +26,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     private var refresh: Task<Void, Never>?
     /// Points added to the size in Settings by the text size commands.
     private var textSizeOffset = 0.0
+    private var hasFindMark = false
 
     private enum PageState {
         case none, requested, loading, ready
@@ -70,7 +71,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     }
 
     /// Puts what is written on `line`, counted from 1, at the top.
-    func scrollToLine(_ line: Double) {
+    private func scrollToLine(_ line: Double) {
         guard pageState == .ready, html != nil else {
             waitingLine = line
             return
@@ -79,7 +80,8 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     }
 
     func focus() {
-        view.window?.makeFirstResponder(webView ?? view)
+        // A hidden view cannot take the keyboard, so its superview holds it until the page is there.
+        view.window?.makeFirstResponder(webView?.isHidden == false ? webView : view)
     }
 
     private func show(_ html: String, baseURL: URL?) async {
@@ -103,6 +105,10 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     private func addWebView(_ configuration: WKWebViewConfiguration) {
         let webView = PreviewWebView(frame: view.bounds, configuration: configuration)
         webView.navigationDelegate = self
+        webView.onDismiss = { [weak self] in
+            guard let self, hasFindMark else { return }
+            clearFindMark()
+        }
         // A link preview loads the linked page.
         webView.allowsLinkPreview = false
         webView.setAccessibilityLabel("Formatted Markdown")
@@ -129,7 +135,6 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
         notice.isHidden = true
         guard webView.isHidden else { return }
         webView.isHidden = false
-        // A hidden view cannot take the keyboard, so its superview held it.
         if view.window?.firstResponder === view { focus() }
     }
 
@@ -187,6 +192,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
         run("showFindMark()", [:])
         webView.find(text, configuration: configuration) { [weak self] result in
             guard let self else { return }
+            hasFindMark = result.matchFound
             findBar.showsNotFound = !result.matchFound
             if !result.matchFound, background.findBar == nil { NSSound.beep() }
         }
@@ -206,7 +212,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
 
     func findBarDidChangeText(_ findBar: PreviewFindBarView) {
         findBar.showsNotFound = false
-        guard !findBar.text.isEmpty else { return }
+        guard !findBar.text.isEmpty else { return clearFindMark() }
         findText = findBar.text
         // A longer text may still match where the shorter one did.
         run("getSelection().rangeCount && getSelection().collapseToStart()", [:])
@@ -225,6 +231,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
 
     /// WebKit takes its mark away only when a find comes to nothing.
     private func clearFindMark() {
+        hasFindMark = false
         run("beginClearingFindMark()", [:])
         webView?.find("\u{10FFFF}", configuration: WKFindConfiguration()) { [weak self] _ in
             self?.run("endClearingFindMark()", [:])
