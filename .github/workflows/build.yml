@@ -21,7 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Select the Xcode named in project.yml
-        run: sudo xcode-select -s "/Applications/Xcode_$(sed -n 's/^ *xcodeVersion: "\(.*\)"/\1/p' project.yml).app"
+        run: |
+          version=$(sed -n 's/^ *xcodeVersion: "\(.*\)"/\1/p' project.yml)
+          sudo xcode-select -s "/Applications/Xcode_$version.app"
       - name: Install XcodeGen
         run: command -v xcodegen || brew install xcodegen
       - name: Make the Xcode project
