@@ -1,5 +1,7 @@
 name: Syntax
 options:
+  minimumXcodeGenVersion: "2.49.1"
+  xcodeVersion: "27.3"
   bundleIdPrefix: com.taylorurl
   deploymentTarget:
     macOS: "27.0"
