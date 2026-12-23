@@ -1,0 +1,35 @@
+name: Build
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Select the Xcode named in project.yml
+        run: |
+          version=$(sed -n 's/^ *xcodeVersion: "\(.*\)"/\1/p' project.yml)
+          sudo xcode-select -s "/Applications/Xcode_$version.app"
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Make the Xcode project
+        run: xcodegen generate
+      - name: Build the app
+        run: >-
+          xcodebuild -project Syntax.xcodeproj -scheme Syntax
+          -destination 'platform=macOS,arch=arm64' -derivedDataPath build
+          CODE_SIGN_IDENTITY=- build
