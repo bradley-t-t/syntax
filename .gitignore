@@ -1,0 +1,15 @@
+*.xcodeproj/
+build/
+DerivedData/
+.build/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+.idea/
+.vscode/
+*.iml
+.fleet/
+.claude
+*.p12
+*.pem
+.env*
