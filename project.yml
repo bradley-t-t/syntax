@@ -13,7 +13,7 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 packages:
   Grammars:
-    path: packages/Grammars
+    path: packages/grammars
   swift-cmark:
     url: https://github.com/swiftlang/swift-cmark
     exactVersion: 0.9.0

@@ -1,8 +1,10 @@
 {
-  "src": ["app", "tool"],
+  "src": ["app", "tool", "packages"],
   "entry": ["app/SyntaxApp.swift", "app/AppDelegate.swift", "tool/main.swift"],
   "acronyms": ["YAML", "TOML", "JSX", "TSX"],
   "names": ["Trenton", "Trent", "Taylor"],
-  "keep": [],
-  "keepWhy": {}
+  "keep": ["packages/grammars/vendor"],
+  "keepWhy": {
+    "packages/grammars/vendor": "tree-sitter parsers copied from their own projects, each folder named for the module it builds"
+  }
 }
