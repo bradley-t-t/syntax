@@ -1,6 +1,6 @@
 {
-  "src": ["app"],
-  "entry": ["app/SyntaxApp.swift", "app/AppDelegate.swift"],
+  "src": ["app", "tool"],
+  "entry": ["app/SyntaxApp.swift", "app/AppDelegate.swift", "tool/main.swift"],
   "acronyms": ["YAML", "TOML", "JSX", "TSX"],
   "names": ["Trenton", "Trent", "Taylor"],
   "keep": [],

@@ -9,19 +9,59 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
+packages:
+  Grammars:
+    path: packages/Grammars
+  swift-cmark:
+    url: https://github.com/swiftlang/swift-cmark
+    exactVersion: 0.9.0
 targets:
   Syntax:
     type: application
     platform: macOS
     sources:
       - app
-      - resources
+      - path: resources
+        excludes:
+          - queries
+      # A folder reference keeps one highlights.scm per language apart in the bundle.
+      - path: resources/queries
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: Grammars
+      - package: swift-cmark
+        product: cmark-gfm
+      - package: swift-cmark
+        product: cmark-gfm-extensions
+      - target: SyntaxTool
+        link: false
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.taylorurl.Syntax
         INFOPLIST_FILE: resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: resources/Syntax.entitlements
         ENABLE_APP_SANDBOX: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        Release:
+          ENABLE_HARDENED_RUNTIME: YES
+  # Named apart from the app because the disk ignores case; the program itself is `syntax`.
+  SyntaxTool:
+    type: tool
+    platform: macOS
+    sources:
+      - tool
+    settings:
+      base:
+        PRODUCT_NAME: syntax
+        PRODUCT_MODULE_NAME: SyntaxTool
+        PRODUCT_BUNDLE_IDENTIFIER: com.taylorurl.Syntax.tool
       configs:
         Release:
           ENABLE_HARDENED_RUNTIME: YES
