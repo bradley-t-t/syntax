@@ -47,7 +47,7 @@ enum PreviewPageService {
     \(style)
     @media print {
       :root { color-scheme: light; \(variables(.light)) }
-      main { max-width: none; padding: 0; }
+      main { padding: 0; }
       body::before { display: none; }
       pre { white-space: pre-wrap; }
       pre, img { break-inside: avoid; }
@@ -74,7 +74,7 @@ enum PreviewPageService {
     html { background: var(--background); -webkit-text-size-adjust: none; }
     body { margin: 0; color: var(--text); font: 15px/1.6 -apple-system, sans-serif; overflow-wrap: break-word; }
     main { --line: color-mix(in srgb, var(--text) 16%, var(--background));
-      box-sizing: border-box; max-width: 700px; margin: 0 auto; padding: 32px clamp(20px, 6vw, 44px) 96px; }
+      box-sizing: border-box; padding: 32px 28px 96px; }
     main > :first-child { margin-top: 0; }
     /* Text fades out under the bars above instead of being cut through. */
     body::before { content: ""; position: fixed; z-index: 1; inset: 0 0 auto; height: 18px; pointer-events: none;
