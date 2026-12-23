@@ -9,7 +9,7 @@ import PackageDescription
 func vendored(_ name: String, sources: [String] = ["src/parser.c", "src/scanner.c"], exclude: [String] = []) -> Target {
     .target(
         name: name,
-        path: "Vendor/\(name)",
+        path: "vendor/\(name)",
         exclude: ["LICENSE"] + exclude,
         sources: sources,
         publicHeadersPath: "include",
