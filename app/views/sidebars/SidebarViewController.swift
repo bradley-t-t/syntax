@@ -5,7 +5,7 @@ final class SidebarViewController: NSViewController {
 
     private let model: FolderModel
     private weak var opener: (any FileOpening)?
-    private let outline = FileOutlineView()
+    private let outline = SidebarOutline()
     private let message = NSTextField(wrappingLabelWithString: "")
     private var openFile: URL?
     private weak var openNode: FolderNode?
@@ -328,8 +328,8 @@ extension SidebarViewController: NSOutlineViewDataSource, NSOutlineViewDelegate 
         guard let node = item as? FolderNode else { return nil }
         let isHeading = node === model.root
         let identifier = NSUserInterfaceItemIdentifier(isHeading ? "heading" : "file")
-        let cell = outlineView.makeView(withIdentifier: identifier, owner: nil) as? SidebarCellView
-            ?? SidebarCellView(identifier: identifier, isHeading: isHeading)
+        let cell = outlineView.makeView(withIdentifier: identifier, owner: nil) as? SidebarCell
+            ?? SidebarCell(identifier: identifier, isHeading: isHeading)
         if isHeading {
             cell.textField?.stringValue = node.name
             cell.toolTip = node.url.path

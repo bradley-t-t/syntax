@@ -29,12 +29,12 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     }
     weak var delegate: (any EditorViewControllerDelegate)?
 
-    let textView: EditorTextView
+    let textView: EditorTextArea
     private let textStorage: NSTextStorage
     private let layoutManager = EditorLayoutManager()
     private let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
     private let scrollView = NSScrollView()
-    private let ruler: LineNumberRulerView
+    private let ruler: LineNumberRuler
     private let colorizer: EditorColorizer
 
     private var attributes: [NSAttributedString.Key: Any] = [:]
@@ -50,13 +50,13 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         self.textStorage = textStorage
         self.theme = theme
         layoutManager.addTextContainer(container)
-        textView = EditorTextView(storage: textStorage, container: container)
-        ruler = LineNumberRulerView(textView: textView, layoutManager: layoutManager, scrollView: scrollView, theme: theme)
+        textView = EditorTextArea(storage: textStorage, container: container)
+        ruler = LineNumberRuler(textView: textView, layoutManager: layoutManager, scrollView: scrollView, theme: theme)
         colorizer = EditorColorizer(highlighter: highlighter, textView: textView, layoutManager: layoutManager, theme: theme)
         super.init(nibName: nil, bundle: nil)
         identifier = NSUserInterfaceItemIdentifier("editor")
 
-        scrollView.contentView = EditorClipView()
+        scrollView.contentView = EditorClip()
         // Outside a scroll view the text view grows upward from its origin.
         scrollView.documentView = textView
         textView.setFrameOrigin(.zero)

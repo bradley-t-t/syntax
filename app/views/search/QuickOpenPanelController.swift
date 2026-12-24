@@ -229,7 +229,7 @@ final class QuickOpenPanelController: NSObject {
         } else {
             isReading ? "Reading the folder…" : "No matching files"
         }
-        let limit = isStopped ? "This folder is large. Only \(FileIndex.limit.formatted()) of its files are searched." : nil
+        let limit = isStopped ? "This folder is large. Only \(FileIndexService.limit.formatted()) of its files are searched." : nil
         note.stringValue = [nothing, limit].compactMap(\.self).joined(separator: ". ")
         // The same result can come twice, before and after the folder has been read.
         let news = nothing ?? items[table.selectedRow].label
@@ -312,12 +312,12 @@ extension QuickOpenPanelController: NSTableViewDataSource, NSTableViewDelegate {
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        QuickOpenRowView()
+        QuickOpenRow()
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let identifier = NSUserInterfaceItemIdentifier("file")
-        let cell = tableView.makeView(withIdentifier: identifier, owner: nil) as? QuickOpenCellView ?? QuickOpenCellView()
+        let cell = tableView.makeView(withIdentifier: identifier, owner: nil) as? QuickOpenCell ?? QuickOpenCell()
         cell.identifier = identifier
         cell.show(items[row])
         return cell

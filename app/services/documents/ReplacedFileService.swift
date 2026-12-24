@@ -4,7 +4,7 @@ import AppKit
 @MainActor
 final class ReplacedFileService {
     /// Watches the file that the last save replaced, for an app that had it open and writes to it late.
-    private var replacedFileWatcher: DocumentFileWatcher?
+    private var replacedFileWatcher: DocumentFileWatcherService?
 
     nonisolated init() {}
 
@@ -31,7 +31,7 @@ final class ReplacedFileService {
                 do { try DocumentConflictService.keep(data, for: url) } catch { document.presentError(error) }
             }
         }
-        replacedFileWatcher = DocumentFileWatcher(descriptor: dup(file.fileDescriptor), events: [.write, .extend], onChange: look)
+        replacedFileWatcher = DocumentFileWatcherService(descriptor: dup(file.fileDescriptor), events: [.write, .extend], onChange: look)
         look()
     }
 

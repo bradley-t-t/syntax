@@ -6,7 +6,7 @@ A native text editor for the Mac, written in Swift with AppKit. Bundle id `com.t
 
 - `project.yml` is the Xcode project. XcodeGen makes `Syntax.xcodeproj` from it, and that file is never committed. New files under `app/` and `resources/` join the target on their own; packages and build settings are added in `project.yml`.
 - `app/` is the app. Everything but `SyntaxApp.swift` and `AppDelegate.swift` goes under a layer and a domain folder, such as `app/services/documents/PrintService.swift`.
-- A type named `...View` lives under `app/views/`, even when it subclasses `NSTextView`.
+- Only a whole screen has a type named `...View`. A piece that one screen uses goes in the `parts/` folder beside that screen, such as `app/views/editors/parts/EditorTextArea.swift`.
 - `tool/` is the `syntax` command, copied to `Contents/Helpers/syntax`. Its target is `SyntaxTool`, because `syntax` and `Syntax` are one name to the disk.
 - `packages/grammars/` is a local Swift package. Only the app target uses it. `Sources/` and the module folders in it keep their capitals, because Swift finds them by those names.
 - `resources/` holds what is bundled and is not code: `Info.plist`, the entitlements, the icon. `resources/queries/<language>/` is copied with its folders.
@@ -27,11 +27,11 @@ xcodebuild -project Syntax.xcodeproj -scheme Syntax -destination 'platform=macOS
 open build/Build/Products/Debug/Syntax.app
 ```
 
-`scripts/window-shot.swift` opens a built app, captures its front window to a PNG and quits it:
+`scripts/WindowShot.swift` opens a built app, captures its front window to a PNG and quits it:
 
 ```bash
-swiftc -swift-version 5 -o build/window-shot scripts/window-shot.swift
-build/window-shot build/Build/Products/Debug/Syntax.app build/window.png [file ...]
+swiftc -swift-version 5 -o build/WindowShot scripts/WindowShot.swift
+build/WindowShot build/Build/Products/Debug/Syntax.app build/window.png [file ...]
 ```
 
 ## Land

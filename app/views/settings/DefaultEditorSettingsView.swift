@@ -101,7 +101,7 @@ struct DefaultEditorSettingsView: View {
                     .keyboardShortcut(.cancelAction)
                     .disabled(progress.isStopping)
             } else {
-                DefaultButtonView(title: "Make Default", action: makeDefault)
+                DefaultButton(title: "Make Default", action: makeDefault)
                     .fixedSize()
                     .disabled(questionCount == 0)
             }

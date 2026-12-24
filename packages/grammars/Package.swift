@@ -1,11 +1,8 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-/// JavaScript, CSS, Python and YAML are vendored because their own manifests drop `src/scanner.c`
-/// when they are built as a dependency, and the app then fails to link.
-/// The YAML scanner also counts rows and columns in 32 bits, because 16 lose all color after line 32,767.
-/// The Python scanner saves an indent only when both its bytes fit, because half of one ends the app inside a string
-/// more than 510 levels deep.
+/// Vendored because the manifests of these four drop `src/scanner.c` when they are built as a dependency,
+/// and the app then fails to link.
 func vendored(_ name: String, sources: [String] = ["src/parser.c", "src/scanner.c"], exclude: [String] = []) -> Target {
     .target(
         name: name,
@@ -57,7 +54,11 @@ let package = Package(
         .target(name: "SyntaxArena", dependencies: [.product(name: "TreeSitter", package: "tree-sitter")]),
         vendored("TreeSitterJavaScript"),
         vendored("TreeSitterCSS"),
+        // Its scanner differs from the original: it saves an indent only when both its bytes fit, because half of one
+        // ends the app inside a string more than 510 levels deep.
         vendored("TreeSitterPython"),
+        // Its scanner differs from the original: it counts rows and columns in 32 bits, because 16 lose all color
+        // after line 32,767.
         vendored("TreeSitterYAML", exclude: ["src/schema.core.c"]),
     ],
     cLanguageStandard: .c11
