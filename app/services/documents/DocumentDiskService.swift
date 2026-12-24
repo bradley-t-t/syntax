@@ -9,7 +9,6 @@ final class DocumentDiskService {
         let savedText: String?
     }
 
-    private var diskCheckIsDue = false
     private(set) var deletedFile: DeletedFile?
     private var fileWatcher: DocumentFileWatcher?
 
@@ -51,11 +50,7 @@ final class DocumentDiskService {
     /// Loads a file another app changed, or asks when there are unsaved edits. A file with the date it should have is only
     /// read when asked to.
     func checkForDiskChange(of document: TextDocument, reading: Bool = false) {
-        guard document.savesUnderWay == 0 else {
-            diskCheckIsDue = true
-            return
-        }
-        diskCheckIsDue = false
+        guard document.savesUnderWay == 0 else { return }
         if let deletedFile, document.fileURL == nil { return reattach(document, to: deletedFile) }
         guard let url = document.fileURL, !document.conflicts.isAskingAboutDiskChange else { return }
         if fileWatcher == nil { watchFile(of: document) }
