@@ -13,8 +13,8 @@ final class TextDocument: ConcurrentDocument {
     nonisolated let writer = DocumentWriteService()
     let disk = DocumentDiskService()
     let conflicts = DocumentConflictService()
-    let replacedFile = ReplacedFileService()
-    let autosaving = DocumentAutosaveService()
+    private let replacedFile = ReplacedFileService()
+    private let autosaving = DocumentAutosaveService()
     let sheets = DocumentSheetService()
 
     private var isRestoringWindow = false
