@@ -16,6 +16,8 @@ final class StatusBar: NSView {
         self.model = model
         super.init(frame: .zero)
         addControls()
+        showTheme()
+        NotificationCenter.default.addObserver(self, selector: #selector(showTheme), name: ThemeService.didChange, object: nil)
         changes = Task { [weak self] in
             let values = Observations { (model.position.line, model.position.column, model.language, model.lineEnding, model.hasBOM) }
             for await _ in values {
@@ -40,10 +42,17 @@ final class StatusBar: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        Theme.standard.background.setFill()
+        ThemeService.shared.theme.background.setFill()
         bounds.fill()
         NSColor.separatorColor.setFill()
         NSRect(x: 0, y: bounds.maxY - 1, width: bounds.width, height: 1).fill(using: .sourceOver)
+    }
+
+    @objc private func showTheme() {
+        let color = ThemeService.shared.theme.gutterText
+        for label in [position, encoding] { label.textColor = color }
+        for button in [language, lineEnding] { button.contentTintColor = color }
+        needsDisplay = true
     }
 
     private func addControls() {
@@ -55,7 +64,6 @@ final class StatusBar: NSView {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         for label in [position, encoding] {
             label.font = font
-            label.textColor = Theme.standard.gutterText
         }
         encoding.toolTip = "The file starts with a byte order mark."
 
@@ -83,7 +91,6 @@ final class StatusBar: NSView {
             button.isBordered = false
             button.controlSize = .small
             button.font = font
-            button.contentTintColor = Theme.standard.gutterText
         }
 
         let bar = NSStackView()

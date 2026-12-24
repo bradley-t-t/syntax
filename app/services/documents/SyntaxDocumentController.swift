@@ -204,6 +204,7 @@ final class SyntaxDocumentController: NSDocumentController, FileOpening {
 
     /// Notes what is open, once the change under way is complete.
     func windowsDidChange() {
+        for window in editorWindows { window.updateOpenFiles(among: editorWindows) }
         guard leftOpen == nil else { return }
         noting?.cancel()
         noting = Task {

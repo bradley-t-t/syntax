@@ -1,0 +1,178 @@
+import AppKit
+import Observation
+
+/// The conversation about one open file. It lasts as long as the file is open.
+@MainActor
+@Observable
+final class ChatConversation {
+    private(set) var messages: [ChatMessage] = []
+    private(set) var isReplying = false
+    var draft = ""
+    /// The lines selected in the editor, which the next message is about.
+    var selection: ClosedRange<Int>?
+
+    @ObservationIgnored private weak var document: TextDocument?
+    @ObservationIgnored private var replying: Task<Void, Never>?
+
+    /// Redrawing for every word of a fast reply would hold up typing.
+    private static let pauseBetweenUpdates = Duration.milliseconds(60)
+
+    init(document: TextDocument) {
+        self.document = document
+    }
+
+    var fileName: String { document?.displayName ?? "" }
+
+    var isProse: Bool { document.map { $0.language == .markdown || $0.language == .plainText } ?? true }
+
+    var isFileEmpty: Bool { document?.textStorage.length ?? 0 == 0 }
+
+    // MARK: Talking
+
+    func sendDraft() {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if send(text) { draft = "" }
+    }
+
+    /// False when nothing can be sent now.
+    @discardableResult
+    func send(_ text: String) -> Bool {
+        guard !isReplying, document != nil, AssistantConnectionService.shared.model != nil else { return false }
+        messages.append(ChatMessage(isUser: true, text: text, selection: selection))
+        startReply()
+        return true
+    }
+
+    /// Asks the last question again.
+    func retry() {
+        guard !isReplying, let last = messages.lastIndex(where: \.isUser) else { return }
+        messages.removeSubrange((last + 1)...)
+        startReply()
+    }
+
+    func stop() {
+        replying?.cancel()
+    }
+
+    func clear() {
+        stop()
+        messages = []
+    }
+
+    private func startReply() {
+        guard let document, let model = AssistantConnectionService.shared.model else { return }
+        // A tab with a conversation is one to keep.
+        document.editorWindow?.isPreview = false
+        let request = AssistantRequest(
+            rules: AssistantPromptConstants.rules, file: AssistantPromptUtility.describe(FileExcerpt(document: document, selection: selection)),
+            turns: turns
+        )
+        var reply = ChatMessage(isUser: false, text: "")
+        let id = reply.id
+        messages.append(reply)
+        isReplying = true
+        replying = Task {
+            var shown = ContinuousClock.now
+            do {
+                for try await event in AssistantConnectionService.shared.reply(to: request, from: model) {
+                    switch event {
+                    case .thinking: reply.isThinking = true
+                    case .text(let text): reply.text += text
+                    case .cutShort(let reason): reply.problem = reason
+                    }
+                    guard shown.duration(to: .now) >= Self.pauseBetweenUpdates else { continue }
+                    shown = .now
+                    reply.parts = ReplyPartUtility.parts(of: reply.text)
+                    show(reply)
+                }
+            } catch {
+                if !Task.isCancelled { reply.problem = Self.explain(error) }
+            }
+            reply.isThinking = false
+            reply.parts = ReplyPartUtility.parts(of: reply.text)
+            if Task.isCancelled {
+                reply.problem = "Stopped."
+            } else if reply.parts.isEmpty, reply.problem == nil {
+                reply.problem = "The model sent an empty reply."
+            }
+            show(reply)
+            isReplying = false
+            // A reply that was cut short may hold only half of what belongs together.
+            if reply.problem == nil, UserDefaults.standard.bool(forKey: SettingsConstants.appliesEditsKey) { applyAll(in: id) }
+        }
+    }
+
+    /// The conversation may have been cleared meanwhile.
+    private func show(_ reply: ChatMessage) {
+        guard let index = messages.firstIndex(where: { $0.id == reply.id }) else { return }
+        messages[index] = reply
+    }
+
+    /// Services want turns that alternate, so a question whose reply failed joins the next one.
+    private var turns: [AssistantRequest.Turn] {
+        var turns: [AssistantRequest.Turn] = []
+        for message in messages where !message.text.isEmpty {
+            if let last = turns.last, last.isUser == message.isUser {
+                turns[turns.count - 1].text += "\n\n" + message.text
+            } else {
+                turns.append(AssistantRequest.Turn(isUser: message.isUser, text: message.text))
+            }
+        }
+        return turns
+    }
+
+    private static func explain(_ error: any Error) -> String {
+        guard let error = error as? URLError else { return error.localizedDescription }
+        return switch error.code {
+        case .cannotConnectToHost, .cannotFindHost: AssistantError.unreachable(host: error.failingURL?.host() ?? "that address").localizedDescription
+        default: error.localizedDescription
+        }
+    }
+
+    // MARK: Changing the file
+
+    func apply(_ part: Int, in id: ChatMessage.ID) {
+        guard let document, let index = messages.firstIndex(where: { $0.id == id }), case .edit(let edit, true) = messages[index].parts[part] else { return }
+        switch FileEditUtility.apply(edit, to: document.textStorage.string, lineEnding: document.lineEnding) {
+        case .success(let applied):
+            replace(applied.old, at: applied.location, with: applied.new, in: document)
+            messages[index].edits[part] = .applied(applied)
+        case .failure(.missing):
+            messages[index].edits[part] = .failed("These lines are not in the file any more.")
+        case .failure(.repeated):
+            messages[index].edits[part] = .failed("These lines are in the file more than once.")
+        }
+    }
+
+    func applyAll(in id: ChatMessage.ID) {
+        guard let message = messages.first(where: { $0.id == id }) else { return }
+        for part in message.waitingEdits { apply(part, in: id) }
+    }
+
+    func discard(_ part: Int, in id: ChatMessage.ID) {
+        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        messages[index].edits[part] = .discarded
+    }
+
+    func undo(_ part: Int, in id: ChatMessage.ID) {
+        guard let document, let index = messages.firstIndex(where: { $0.id == id }),
+              case .applied(let applied) = messages[index].state(ofPart: part) else { return }
+        guard let location = FileEditUtility.location(of: applied, in: document.textStorage.string) else {
+            messages[index].edits[part] = .failed("These lines have changed since, so they were left as they are.")
+            return
+        }
+        replace(applied.new, at: location, with: applied.old, in: document)
+        messages[index].edits[part] = .waiting
+    }
+
+    private func replace(_ old: String, at location: Int, with new: String, in document: TextDocument) {
+        let text = document.textStorage.string as NSString
+        let range = NSRange(location: location, length: old.utf16.count)
+        DocumentTextService.edit(document, to: text.replacingCharacters(in: range, with: new))
+        guard let textView = document.textView else { return }
+        let changed = NSRange(location: location, length: new.utf16.count)
+        textView.scrollRangeToVisible(changed)
+        if changed.length > 0 { textView.showFindIndicator(for: changed) }
+    }
+}

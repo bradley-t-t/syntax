@@ -33,7 +33,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
 
     override func loadView() {
         view = background
-        notice.textColor = Theme.standard.gutterText
+        notice.textColor = ThemeService.shared.theme.gutterText
         notice.isHidden = true
         notice.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(notice)
@@ -50,6 +50,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
         NotificationCenter.default.addObserver(
             self, selector: #selector(settingsDidChange), name: UserDefaults.didChangeNotification, object: nil
         )
+        NotificationCenter.default.addObserver(self, selector: #selector(themeDidChange), name: ThemeService.didChange, object: nil)
     }
 
     isolated deinit {
@@ -70,7 +71,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     }
 
     /// Puts what is written on `line`, counted from 1, at the top.
-    private func scrollToLine(_ line: Double) {
+    func scrollToLine(_ line: Double) {
         guard pageState == .ready, html != nil else {
             waitingLine = line
             return
@@ -121,7 +122,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     private func loadPage() {
         if waitingLine == nil { waitingLine = place.line }
         pageState = .requested
-        webView?.loadHTMLString(PreviewPageConstants.page, baseURL: baseURL)
+        webView?.loadHTMLString(PreviewPageConstants.page(theme: ThemeService.shared.theme), baseURL: baseURL)
     }
 
     private func fillPage() {
@@ -269,6 +270,13 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     /// Called on whichever thread wrote the setting.
     @objc private nonisolated func settingsDidChange() {
         Task { @MainActor [weak self] in self?.matchTextSize() }
+    }
+
+    /// The page holds its colors, so it is loaded again at the same place.
+    @objc private func themeDidChange() {
+        notice.textColor = ThemeService.shared.theme.gutterText
+        background.needsDisplay = true
+        if webView != nil, html != nil { loadPage() }
     }
 
     private var settingsTextSize: Double {

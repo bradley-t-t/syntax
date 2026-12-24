@@ -4,6 +4,7 @@ struct GeneralSettingsView: View {
     @AppStorage(SettingsConstants.textSizeKey) private var textSize = 13.0
     @AppStorage(SettingsConstants.wrapLinesKey) private var wrapLines: Bool?
     @AppStorage(SettingsConstants.showSidebarKey) private var showSidebar = true
+    @AppStorage(SettingsConstants.showAssistantKey) private var showAssistant = true
     @State private var toolState = CommandLineToolService.state
     @State private var toolError: String?
 
@@ -22,6 +23,7 @@ struct GeneralSettingsView: View {
                     Text("Never").tag(Bool?.some(false))
                 }
                 Toggle("Show the sidebar in new windows", isOn: $showSidebar)
+                Toggle("Show the assistant in new windows", isOn: $showAssistant)
             }
             Section {
                 LabeledContent {

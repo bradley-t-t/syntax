@@ -15,14 +15,15 @@ struct ThemePalette: Sendable {
     let constant: Int
     let string: Int
 
-    static func matching(_ appearance: NSAppearance) -> ThemePalette {
+    /// With Increase Contrast on, every theme takes the high contrast colors.
+    static func matching(_ appearance: NSAppearance, light: ThemePalette, dark: ThemePalette) -> ThemePalette {
         switch appearance.bestMatch(from: [
             .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
         ]) {
-        case .darkAqua: ThemeConstants.dark
+        case .darkAqua: dark
         case .accessibilityHighContrastAqua: ThemeConstants.lightHighContrast
         case .accessibilityHighContrastDarkAqua: ThemeConstants.darkHighContrast
-        default: ThemeConstants.light
+        default: light
         }
     }
 }

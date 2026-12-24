@@ -12,7 +12,7 @@ enum MainMenu {
 
     private static func appMenu() -> NSMenu {
         let menu = NSMenu(title: "Syntax")
-        add("About Syntax", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), to: menu)
+        add("About Syntax", #selector(AppDelegate.showAbout(_:)), to: menu)
         menu.addItem(.separator())
         add("Settings…", #selector(AppDelegate.showSettings(_:)), ",", to: menu)
         add("Default Editor…", #selector(AppDelegate.showDefaultEditorSettings(_:)), to: menu)
@@ -115,6 +115,7 @@ enum MainMenu {
     private static func viewMenu() -> NSMenu {
         let menu = NSMenu(title: "View")
         add("Show Sidebar", #selector(MainSplitViewController.showOrHideSidebar(_:)), "s", [.command, .control], to: menu)
+        add("Show Assistant", #selector(MainSplitViewController.showOrHideAssistant(_:)), "a", [.command, .control], to: menu)
         menu.addItem(.separator())
         add("Wrap Lines", #selector(EditorViewController.toggleWrapLines(_:)), to: menu)
         add("Bigger Text", #selector(EditorViewController.increaseTextSize(_:)), "+", to: menu)

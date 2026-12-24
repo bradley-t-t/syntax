@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         keepWindowsAfterQuitting()
+        ThemeService.shared.applyMode()
         documents.prepareToReopenWindows()
         let copies = FileReplacementService.abandonedCopies()
         Task { await FileReplacementService.keepAbandoned(copies) }
@@ -84,12 +85,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if domain?[key] == nil { UserDefaults.standard.set(true, forKey: key) }
     }
 
+    @objc func showAbout(_ sender: Any?) {
+        AboutWindowController.shared.showWindow(sender)
+    }
+
     @objc func showSettings(_ sender: Any?) {
         SettingsWindowController.shared.showWindow(sender)
     }
 
     /// Shows how to make Syntax the default editor. macOS asks about each file type, so nothing changes from the menu.
     @objc func showDefaultEditorSettings(_ sender: Any?) {
-        SettingsWindowController.shared.showDefaultEditor()
+        SettingsWindowController.shared.show(.defaultEditor)
     }
 }

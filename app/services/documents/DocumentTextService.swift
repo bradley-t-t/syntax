@@ -32,6 +32,15 @@ enum DocumentTextService {
         undoManager.groupsByEvent = groupedByEvent
     }
 
+    /// Changes the text as if it were typed: it can be undone, and is saved after a pause. A page has no editor to count the
+    /// edit or show it, so both are done here.
+    static func edit(_ document: TextDocument, to text: String) {
+        replaceText(of: document, with: text)
+        guard document.textView == nil else { return }
+        document.updateChangeCount(.changeDone)
+        document.editorWindow?.documentFormatDidChange()
+    }
+
     /// Changes every line ending, as one undo step.
     static func convert(_ document: TextDocument, to newEnding: LineEnding) {
         guard newEnding != document.lineEnding else { return }

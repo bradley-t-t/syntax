@@ -17,6 +17,8 @@ final class TextDocument: ConcurrentDocument {
     private let autosaving = DocumentAutosaveService()
     let sheets = DocumentSheetService()
 
+    private(set) lazy var conversation = ChatConversation(document: self)
+
     private var isRestoringWindow = false
     /// Colors for printing, with the text they were worked out for.
     private var printedColors: (text: String, spans: [TokenSpan])?
@@ -289,6 +291,7 @@ final class TextDocument: ConcurrentDocument {
         disk.stopWatching()
         replacedFile.stopWatching()
         autosaving.stop()
+        conversation.stop()
         super.close()
     }
 

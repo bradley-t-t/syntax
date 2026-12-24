@@ -22,6 +22,16 @@
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<!-- An AI server on the user's own computer or network rarely has a certificate. -->
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Trenton Taylor. Free under the MIT License.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Syntax connects to an AI model on your network when you give it the address.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>SyntaxCommit</key>

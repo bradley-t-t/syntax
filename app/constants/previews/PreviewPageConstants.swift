@@ -5,33 +5,35 @@ import Foundation
 enum PreviewPageConstants {
     static let contentPolicy = "default-src 'none'; img-src \(LocalImageService.scheme): data:; style-src 'unsafe-inline'"
 
-    static let page = """
-    <!DOCTYPE html>
-    <html>
-    <head>
-    <meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="\(contentPolicy)">
-    <style>
-    :root { color-scheme: light dark; \(variables(ThemeConstants.light)) }
-    @media (prefers-color-scheme: dark) { :root { \(variables(ThemeConstants.dark)) } }
-    @media (prefers-contrast: more) { :root { \(variables(ThemeConstants.lightHighContrast)) } }
-    @media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { \(variables(ThemeConstants.darkHighContrast)) } }
-    \(style)
-    @media print {
-      :root { color-scheme: light; \(variables(ThemeConstants.light)) }
-      main { padding: 0; }
-      body::before { display: none; }
-      pre { white-space: pre-wrap; }
-      pre, img { break-inside: avoid; }
-      .together { break-inside: avoid; }
-      main > .together:first-child > :first-child { margin-top: 0; }
-      .together.leads { padding-bottom: 100px; margin-bottom: -100px; }
+    static func page(theme: Theme) -> String {
+        """
+        <!DOCTYPE html>
+        <html>
+        <head>
+        <meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="\(contentPolicy)">
+        <style>
+        :root { color-scheme: light dark; \(variables(theme.light)) }
+        @media (prefers-color-scheme: dark) { :root { \(variables(theme.dark)) } }
+        @media (prefers-contrast: more) { :root { \(variables(ThemeConstants.lightHighContrast)) } }
+        @media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { \(variables(ThemeConstants.darkHighContrast)) } }
+        \(style)
+        @media print {
+          :root { color-scheme: light; \(variables(theme.light)) }
+          main { padding: 0; }
+          body::before { display: none; }
+          pre { white-space: pre-wrap; }
+          pre, img { break-inside: avoid; }
+          .together { break-inside: avoid; }
+          main > .together:first-child > :first-child { margin-top: 0; }
+          .together.leads { padding-bottom: 100px; margin-bottom: -100px; }
+        }
+        </style>
+        </head>
+        <body><main></main></body>
+        </html>
+        """
     }
-    </style>
-    </head>
-    <body><main></main></body>
-    </html>
-    """
 
     private static func variables(_ palette: ThemePalette) -> String {
         [
