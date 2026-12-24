@@ -38,6 +38,10 @@ build/WindowShot build/Build/Products/Debug/Syntax.app build/window.png [file ..
 
 Changes reach `main` by a pull request, squashed to one commit, once `check` and `build` pass.
 
+## Release
+
+Raise `MARKETING_VERSION` in `project.yml` to release. `release.yml` builds each version that has no release yet and publishes it from `main`. The download is signed for no team and not notarized, so its notes tell people how to open it.
+
 ## Contributing
 
 - Open an issue before starting a large change, so its direction is agreed first. A small fix goes straight to a pull request.
