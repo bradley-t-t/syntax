@@ -37,3 +37,13 @@ build/window-shot build/Build/Products/Debug/Syntax.app build/window.png [file .
 ## Land
 
 Changes reach `main` by a pull request, squashed to one commit, once `check` and `build` pass.
+
+## Contributing
+
+- Open an issue before starting a large change, so its direction is agreed first. A small fix goes straight to a pull request.
+- Report a security problem through a [private security advisory](https://github.com/bradley-t-t/syntax/security/advisories/new), never in a public issue. Include what an attacker gains, the versions of Syntax and macOS, and the steps that show it.
+- Install XcodeGen with `brew install xcodegen`. Run `xcodegen generate` again after adding, moving or deleting a file.
+- Fork, branch from `main`, and keep the pull request to one change.
+- Open files in the built app and try what changed, in light and dark mode when it shows on screen.
+- Say in the pull request what changed, why and how it was tried, with a screenshot when it shows on screen.
+- Contributions are released under the MIT license.
