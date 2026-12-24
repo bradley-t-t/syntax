@@ -40,6 +40,8 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 30
     env:
+      # Copies already installed accept an update signed with this certificate only, so it can never change.
+      CERTIFICATE_HASH: F599F34D7453C87D49C968200E8F40DE04ADF8CB
       ARCHIVE: Syntax-${{ needs.version.outputs.version }}.zip
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,6 +57,27 @@ jobs:
           xcodebuild -project Syntax.xcodeproj -scheme Syntax -configuration Release
           -destination 'platform=macOS,arch=arm64' -derivedDataPath build
           CODE_SIGN_IDENTITY=- build
+      # A pull request from a fork gets no secrets. Its build stays unsigned and is never released.
+      - name: Sign it
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE }}
+          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          app=build/Build/Products/Release/Syntax.app
+          keychain=$RUNNER_TEMP/signing.keychain
+          base64 -d <<<"$CERTIFICATE" > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$PASSWORD" "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p "$PASSWORD" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PASSWORD" "$keychain" > /dev/null
+          sign() { codesign --force --sign "$CERTIFICATE_HASH" --keychain "$keychain" --options runtime --timestamp=none "$@"; }
+          sign "$app/Contents/Helpers/syntax"
+          sign --entitlements resources/Syntax.entitlements "$app"
+          security delete-keychain "$keychain"
+          rm "$RUNNER_TEMP/signing.p12"
+          codesign --verify --deep --strict -R "=identifier com.taylorurl.Syntax and certificate leaf = H\"$CERTIFICATE_HASH\"" "$app"
       - name: Pack it
         run: |
           app=build/Build/Products/Release/Syntax.app
@@ -86,6 +109,8 @@ jobs:
 
           1. Unzip `Syntax-VERSION.zip` and move `Syntax.app` to Applications.
           2. Syntax is not notarized by Apple, so macOS blocks it at first. Open it once, then choose Open Anyway in System Settings > Privacy & Security.
+
+          Later versions install themselves. A copy of Syntax 1.0 has to be replaced by hand once.
           NOTES
           sed -i "s/VERSION/$VERSION/" notes.txt
           sha256sum Syntax-*.zip > SHA256SUMS.txt

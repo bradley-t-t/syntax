@@ -8,6 +8,8 @@ enum SettingsConstants {
     static let showSidebarKey = "showSidebarInNewWindows"
     /// Bool. True when unset.
     static let showAssistantKey = "showAssistantInNewWindows"
+    /// Bool. True when unset.
+    static let updatesKey = "installsUpdates"
     /// String, the id of a theme.
     static let themeKey = "theme"
     /// String, a raw value of `AppearanceMode`. Follows the system when unset.

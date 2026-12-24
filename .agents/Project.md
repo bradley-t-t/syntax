@@ -43,7 +43,11 @@ Changes reach `main` by a pull request, squashed to one commit, once `check` and
 
 ## Release
 
-Raise `MARKETING_VERSION` in `project.yml` to release. `release.yml` builds each version that has no release yet and publishes it from `main`. The download is signed for no team and not notarized, so its notes tell people how to open it.
+Raise `MARKETING_VERSION` in `project.yml` to release. `release.yml` builds each version that has no release yet and publishes it from `main`. The download is not notarized, so its notes tell people how to open it.
+
+- Every installed copy looks for a new release every four hours and installs it by itself, through `app/services/updates/`. What is merged with a raised version reaches everyone.
+- `release.yml` signs with the certificate in the `SIGNING_CERTIFICATE` secret. An installed copy accepts an update signed with that certificate only, so never replace it. A copy built from source has no certificate and never updates.
+- Keep the archive's name, `Syntax-<version>.zip`, and the tag, `v<version>`. Installed copies look for both.
 
 ## Contributing
 

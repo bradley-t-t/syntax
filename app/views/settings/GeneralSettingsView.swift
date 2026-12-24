@@ -38,6 +38,7 @@ struct GeneralSettingsView: View {
                     Text(toolError ?? toolNote)
                 }
             }
+            if UpdateService.isSupported { UpdateSettings() }
         }
         .formStyle(.grouped)
         .frame(width: 500)

@@ -13,6 +13,7 @@ enum MainMenu {
     private static func appMenu() -> NSMenu {
         let menu = NSMenu(title: "Syntax")
         add("About Syntax", #selector(AppDelegate.showAbout(_:)), to: menu)
+        if UpdateService.isSupported { add("Check for Updates…", #selector(AppDelegate.checkForUpdates(_:)), to: menu) }
         menu.addItem(.separator())
         add("Settings…", #selector(AppDelegate.showSettings(_:)), ",", to: menu)
         add("Default Editor…", #selector(AppDelegate.showDefaultEditorSettings(_:)), to: menu)

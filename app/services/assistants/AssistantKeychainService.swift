@@ -1,30 +1,45 @@
 import Foundation
-import Security
 
 /// Keeps the API keys in the user's login keychain, one for each service.
+/// macOS ties what an app stores itself to that exact build, and would ask for a password after each update. Its own tool stays the same.
 enum AssistantKeychainService {
-    private static func query(_ id: String) -> [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: "com.taylorurl.Syntax.assistant", kSecAttrAccount: id]
-    }
+    private static let service = "com.taylorurl.Syntax.assistant"
+    private static let failure = AssistantError.refused("The key could not be saved in the keychain.")
 
     static func key(for id: String) -> String? {
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query(id).merging([kSecReturnData: true]) { $1 } as CFDictionary, &result)
-        guard status == errSecSuccess, let data = result as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        guard let output = run(["find-generic-password", "-s", service, "-a", id, "-w"]), !output.isEmpty else { return nil }
+        return output
     }
 
     /// An empty key removes the one stored.
     static func store(_ key: String, for id: String) throws {
-        let deleted = SecItemDelete(query(id) as CFDictionary)
-        guard deleted == errSecSuccess || deleted == errSecItemNotFound else { throw failure(deleted) }
-        guard !key.isEmpty else { return }
-        let item = query(id).merging([kSecValueData: Data(key.utf8), kSecAttrLabel: "Syntax AI key (\(id))"]) { $1 }
-        let added = SecItemAdd(item as CFDictionary, nil)
-        guard added == errSecSuccess else { throw failure(added) }
+        if key.isEmpty {
+            _ = run(["delete-generic-password", "-s", service, "-a", id])
+        } else {
+            // Given as input, because every program on the Mac can read the arguments of another. In hex, nothing in it needs quoting.
+            let hex = key.utf8.map { String(format: "%02x", $0) }.joined()
+            _ = run(["-i"], input: "add-generic-password -U -s \(service) -a \(id) -l \"Syntax AI key (\(id))\" -X \(hex)\n")
+        }
+        guard self.key(for: id) ?? "" == key else { throw failure }
     }
 
-    private static func failure(_ status: OSStatus) -> AssistantError {
-        .refused(SecCopyErrorMessageString(status, nil) as String? ?? "The keychain could not be used.")
+    /// Nil when the tool reports a failure.
+    private static func run(_ arguments: [String], input: String = "") -> String? {
+        let tool = Process()
+        let (toTool, fromTool) = (Pipe(), Pipe())
+        tool.executableURL = URL(filePath: "/usr/bin/security")
+        tool.arguments = arguments
+        tool.standardInput = toTool
+        tool.standardOutput = fromTool
+        tool.standardError = FileHandle.nullDevice
+        guard (try? tool.run()) != nil else { return nil }
+        // The tool may end before it has read everything.
+        _ = fcntl(toTool.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        try? toTool.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+        try? toTool.fileHandleForWriting.close()
+        let output = (try? fromTool.fileHandleForReading.readToEnd()) ?? Data()
+        tool.waitUntilExit()
+        guard tool.terminationStatus == 0 else { return nil }
+        return String(decoding: output, as: UTF8.self).trimmingCharacters(in: .newlines)
     }
 }
