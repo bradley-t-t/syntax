@@ -1,0 +1,378 @@
+{
+  "ran": "2026-12-24",
+  "rules": {
+    "folders": 1,
+    "names": 1,
+    "migrations": 1,
+    "shared-state": 1,
+    "tests": 1,
+    "comments": 1,
+    "md-files": 1,
+    "what-stays-as-it-is": 1
+  },
+  "files": {
+    ".agents/Project.md": "63b051f0ed1b md-files:1fbb504bfda4",
+    "README.md": "930bdfa0a620",
+    "app/AppDelegate.swift": "0126a2ab3b2f",
+    "app/SyntaxApp.swift": "8495271911de",
+    "app/constants/highlighting/HighlightConstants.swift": "4a6a072ed6e3",
+    "app/constants/highlighting/TokenKindConstants.swift": "7d91fc380541",
+    "app/constants/previews/PreviewPageConstants.swift": "52530d5fdf23",
+    "app/constants/settings/SettingsConstants.swift": "7cef234b3c30",
+    "app/constants/themes/ThemeConstants.swift": "d4a01b06d932",
+    "app/models/documents/ContentDigest.swift": "6baf9d6fbfca",
+    "app/models/documents/CursorPosition.swift": "ff1d485104c7",
+    "app/models/documents/DiskState.swift": "b6e1fde32d6b",
+    "app/models/documents/DocumentError.swift": "19cff09ce32e",
+    "app/models/documents/FileContents.swift": "c90bdc25fb3b",
+    "app/models/documents/LineEnding.swift": "d0c447efffdc",
+    "app/models/documents/OpenWindows.swift": "94102709ca92",
+    "app/models/documents/TextDocument.swift": "85bcbeeba1c0 shared-state:cc6a75048243",
+    "app/models/editors/CommentStyle.swift": "2f349a947e06",
+    "app/models/editors/IndentStyle.swift": "8b205529c8c0",
+    "app/models/editors/LineIndex.swift": "61dc71593b77",
+    "app/models/editors/StatusBarModel.swift": "a07095f533b3",
+    "app/models/editors/TextReplacement.swift": "7ddfcb08aacb",
+    "app/models/languages/HighlightProviding.swift": "bb5966b44d41",
+    "app/models/languages/HighlightResult.swift": "2354c71605c8",
+    "app/models/languages/LanguageID.swift": "dac8f49cd490",
+    "app/models/languages/SourceText.swift": "3474fc405444",
+    "app/models/languages/SpanCanvas.swift": "51da9284398e",
+    "app/models/languages/SyntaxLayer.swift": "bf1c054fabf2 shared-state:51faee8a6db1",
+    "app/models/languages/TextEdit.swift": "30cceffb5438",
+    "app/models/languages/TokenKind.swift": "f248c64a3684",
+    "app/models/languages/TokenSpan.swift": "cebb434fa867",
+    "app/models/themes/Theme.swift": "5bc7520950b4",
+    "app/models/themes/ThemePalette.swift": "9f0f10e6c360",
+    "app/models/workspaces/FileMatch.swift": "f17e6d128499",
+    "app/models/workspaces/FileOpening.swift": "85b29bca0b35",
+    "app/models/workspaces/FileQuery.swift": "ed8e829b8257",
+    "app/models/workspaces/FileSymbol.swift": "d7d3ac7cbcd6",
+    "app/models/workspaces/FolderChange.swift": "931370c4e3f2",
+    "app/models/workspaces/FolderEntry.swift": "138c174b3ae1",
+    "app/models/workspaces/FolderModel.swift": "3044eac4f4e6 shared-state:bfa2eff9f223",
+    "app/models/workspaces/FolderModelObserver.swift": "ef31e44ccb6d",
+    "app/models/workspaces/FolderNode.swift": "e9b45eed232c shared-state:cd9188ca5fa3",
+    "app/models/workspaces/IndexedFile.swift": "a85758dfd646",
+    "app/models/workspaces/QuickOpenItem.swift": "b40214b45fc7",
+    "app/services/defaults/DefaultEditorService.swift": "b612d9585469",
+    "app/services/documents/DocumentAutosaveService.swift": "15f54e340401",
+    "app/services/documents/DocumentConflictService.swift": "429f895da47e",
+    "app/services/documents/DocumentDiskService.swift": "4c47779aaafc shared-state:d3b9bfca3b00",
+    "app/services/documents/DocumentFileWatcherService.swift": "7c0a0f3783a5",
+    "app/services/documents/DocumentSheetService.swift": "68c9e8d55d07",
+    "app/services/documents/DocumentTextService.swift": "481b75ac8ac2 shared-state:5d4f6e8b4248",
+    "app/services/documents/DocumentWriteService.swift": "7ab761590282 shared-state:6dd273aa3a32",
+    "app/services/documents/FileKindService.swift": "64d3dcf3dd4c",
+    "app/services/documents/FileReplacementService.swift": "95a0dcc23245 shared-state:791fd946dc7f",
+    "app/services/documents/PrintService.swift": "7a06af7a6e7a",
+    "app/services/documents/ReplacedFileService.swift": "6040e351dcde shared-state:bee8133a3fac",
+    "app/services/documents/SyntaxDocumentController.swift": "cceca24bc8c7 shared-state:bfef23cb2be2",
+    "app/services/files/FileIndexService.swift": "605ca096f553",
+    "app/services/files/FolderReaderService.swift": "c201c0ad634a",
+    "app/services/files/FolderWatcherService.swift": "9ea2dc67dcea",
+    "app/services/highlighting/HighlightExecutorService.swift": "4cc140897dd0",
+    "app/services/highlighting/HighlightMemoryService.swift": "e34c63e8d86d",
+    "app/services/highlighting/LanguageRegistryService.swift": "a0f545d79cc2",
+    "app/services/highlighting/TreeSitterHighlighterService.swift": "77311d71801e shared-state:d141945f5cbb",
+    "app/services/previews/LocalImageService.swift": "7c44377f4158",
+    "app/services/previews/MarkdownRenderService.swift": "2ef006bf9cc1",
+    "app/services/previews/PreviewLinkService.swift": "c78bf2cbac97",
+    "app/services/previews/PreviewPageService.swift": "debe394f0c15",
+    "app/services/previews/PreviewPlaceService.swift": "4fe49a7f9d23",
+    "app/services/system/CommandLineToolService.swift": "81bf8105bfd9",
+    "app/services/system/OpenRequestService.swift": "29da68a3075a",
+    "app/services/system/ServicesProviderService.swift": "a9e5859a191b",
+    "app/utils/editors/BracketUtility.swift": "5201eeb88e72",
+    "app/utils/editors/LineEditUtility.swift": "457a6274f3be",
+    "app/utils/editors/LineEndingUtility.swift": "3238ec6625e9",
+    "app/utils/editors/TextDifferenceUtility.swift": "849eb58041fe",
+    "app/utils/search/FuzzyMatchUtility.swift": "f2425ac84ac5",
+    "app/views/editors/EditorViewController.swift": "7c2cea7a383e shared-state:ee56d15033bd",
+    "app/views/editors/EditorViewControllerDelegate.swift": "30fb74cc88a5",
+    "app/views/editors/parts/EditorClip.swift": "7eec69f17439",
+    "app/views/editors/parts/EditorColorizer.swift": "da9c2f5e855a",
+    "app/views/editors/parts/EditorLayoutManager.swift": "7504688f065d",
+    "app/views/editors/parts/EditorTextArea.swift": "265d421a0b9a shared-state:f941dc4c0fc6",
+    "app/views/editors/parts/LineNumberRuler.swift": "792c20f54a77",
+    "app/views/previews/MarkdownPreviewViewController.swift": "690a9ab9536a shared-state:cb3cace9e385",
+    "app/views/previews/parts/PreviewBackground.swift": "25577561e23d",
+    "app/views/previews/parts/PreviewFindBar.swift": "2bd7460c85cd",
+    "app/views/previews/parts/PreviewWebPage.swift": "6aafbae4c0d5",
+    "app/views/search/QuickOpenPanelController.swift": "6c6f2d7adecd",
+    "app/views/search/parts/QuickOpenCell.swift": "990157155754",
+    "app/views/search/parts/QuickOpenRow.swift": "4b46cf28e2cc",
+    "app/views/settings/DefaultEditorSettingsView.swift": "49a644c395a2",
+    "app/views/settings/GeneralSettingsView.swift": "4977c9a09ab1",
+    "app/views/settings/SettingsWindowController.swift": "b7d6db3ae061",
+    "app/views/settings/parts/DefaultButton.swift": "f6db2cc5dafd",
+    "app/views/sidebars/SidebarViewController.swift": "42f81e868db6",
+    "app/views/sidebars/parts/SidebarCell.swift": "c3680fb4a41c",
+    "app/views/sidebars/parts/SidebarOutline.swift": "e8e93c970892",
+    "app/views/windows/DocumentPaneViewController.swift": "592d0e526af5",
+    "app/views/windows/EditorWindowController.swift": "34646d331aed shared-state:b3d2fc046cca",
+    "app/views/windows/FolderWindowRestoration.swift": "c24088316fdc",
+    "app/views/windows/MainMenu.swift": "edd476f90b1c",
+    "app/views/windows/MainSplitViewController.swift": "0ad907e3c3d7 shared-state:fa726f33ae22",
+    "app/views/windows/parts/StatusBar.swift": "92f38e3a3935",
+    "app/views/windows/parts/StatusBarPopUpButton.swift": "c4526756bedb",
+    "packages/grammars/Package.swift": "3013dbf085ac",
+    "packages/grammars/Sources/Grammars/models/languages/Grammar.swift": "086b5b8dcdfa",
+    "packages/grammars/Sources/Grammars/models/parsers/Budget.swift": "6a430f26b15e shared-state:28972ba7f6e6",
+    "packages/grammars/Sources/Grammars/services/parsers/SyntaxParserService.swift": "f1608deefc0b shared-state:983b3f6b9f0c",
+    "packages/grammars/Sources/Grammars/services/parsers/SyntaxQueryService.swift": "0c2aff1ccbc5 shared-state:ac7e415d5d26",
+    "scripts/WindowShot.swift": "23c09e811fef",
+    "tool/main.swift": "98a3ec1b8ef6",
+    "tool/models/arguments/CommandFailure.swift": "dd0d6ec83e73",
+    "tool/models/arguments/OpenTarget.swift": "81649a789a9c",
+    "tool/services/apps/AppService.swift": "7df4f730963e",
+    "tool/services/files/PathService.swift": "3afb63453c98"
+  },
+  "states": {
+    "a document's own file on disk, where the volume can swap files": {
+      "writers": "app/services/documents/FileReplacementService.swift, app/services/documents/ReplacedFileService.swift, app/services/documents/DocumentWriteService.swift",
+      "guard": "the swap hands back what was there, its digest is compared with the known one, and anything else is swapped back or kept, app/services/documents/FileReplacementService.swift:67",
+      "verdict": "guarded"
+    },
+    "a document's own file on disk, where the volume cannot swap files": {
+      "writers": "app/services/documents/FileReplacementService.swift, app/models/documents/TextDocument.swift",
+      "guard": "the new file is written beside it first, then the old one is read again and must be unchanged before and after that reading, app/services/documents/FileReplacementService.swift:118 and app/services/documents/FileReplacementService.swift:131; where AppKit has to write, the same check follows its writing, app/services/documents/DocumentWriteService.swift:101; a file that differs is left alone and the person is asked. What is left is only the instant between that check and the rename, which no call on such a volume can close",
+      "verdict": "guarded"
+    },
+    "kept versions and \"(other version)\" copies": {
+      "writers": "app/services/documents/FileReplacementService.swift",
+      "guard": "a version is only ever added, and moveItem refuses a name that exists, app/services/documents/FileReplacementService.swift:168",
+      "verdict": "guarded"
+    },
+    "records of copies in use, Application Support/<bundle id>/Copies": {
+      "writers": "app/services/documents/FileReplacementService.swift",
+      "guard": "each record has its own UUID and the clean-up takes its list before any document opens, app/AppDelegate.swift:13; a second instance only keeps an extra copy",
+      "verdict": "harmless"
+    },
+    "what a document knows of its file (digest, version date, bytes to write, own file being replaced, replacement)": {
+      "writers": "app/services/documents/DocumentWriteService.swift",
+      "guard": "Mutex, app/services/documents/DocumentWriteService.swift:20, and disk checks stop while a save is under way, app/services/documents/DocumentDiskService.swift:61",
+      "verdict": "guarded"
+    },
+    "contents read but not shown": {
+      "writers": "app/models/documents/TextDocument.swift",
+      "guard": "Mutex taken and emptied in one step, app/models/documents/TextDocument.swift:123",
+      "verdict": "guarded"
+    },
+    "a document's text, byte order mark and line ending": {
+      "writers": "app/models/documents/TextDocument.swift, app/services/documents/DocumentTextService.swift",
+      "guard": "the disk read is dropped unless the file, date, digest and save count are unchanged, and unsaved text is asked about, app/services/documents/DocumentDiskService.swift:61",
+      "verdict": "guarded"
+    },
+    "colors for printing": {
+      "writers": "app/models/documents/TextDocument.swift",
+      "guard": "the colors are kept with their text and used only when the document still holds that text, app/models/documents/TextDocument.swift:439",
+      "verdict": "guarded"
+    },
+    "a document's file date": {
+      "writers": "app/models/documents/TextDocument.swift, app/services/documents/DocumentDiskService.swift",
+      "guard": "main actor, and the date is compared again after the wait, app/services/documents/DocumentDiskService.swift:61",
+      "verdict": "guarded"
+    },
+    "the deleted file a document came from, and its watcher": {
+      "writers": "app/services/documents/DocumentDiskService.swift",
+      "guard": "main actor with no wait inside, and the file is looked for once more after watching starts, app/services/documents/DocumentDiskService.swift:37",
+      "verdict": "guarded"
+    },
+    "a document's draft file": {
+      "writers": "app/services/documents/DocumentDiskService.swift",
+      "guard": "removed only when the text equals the file's saved text, app/services/documents/DocumentDiskService.swift:111",
+      "verdict": "harmless"
+    },
+    "save count, page and language flags of a document": {
+      "writers": "app/models/documents/TextDocument.swift",
+      "guard": "main actor, each change made with no wait inside, app/models/documents/TextDocument.swift:206",
+      "verdict": "one writer"
+    },
+    "pending autosave and first unsaved edit": {
+      "writers": "app/services/documents/DocumentAutosaveService.swift",
+      "guard": "the earlier task is cancelled and looks again after its pause, app/services/documents/DocumentAutosaveService.swift:31",
+      "verdict": "guarded"
+    },
+    "whether a document is asking about a disk change": {
+      "writers": "app/services/documents/DocumentConflictService.swift",
+      "guard": "set in the same step as it is checked, app/services/documents/DocumentConflictService.swift:11",
+      "verdict": "guarded"
+    },
+    "failures already told": {
+      "writers": "app/services/documents/DocumentSheetService.swift",
+      "guard": "main actor, inserted and tested in one step, app/services/documents/DocumentSheetService.swift:24",
+      "verdict": "guarded"
+    },
+    "the replaced file being followed": {
+      "writers": "app/services/documents/ReplacedFileService.swift",
+      "guard": "main actor; the swap compares digests and what does not match is kept, app/services/documents/ReplacedFileService.swift:31",
+      "verdict": "guarded"
+    },
+    "window list, placement, last request and windows left open": {
+      "writers": "app/services/documents/SyntaxDocumentController.swift",
+      "guard": "main actor; placement is set and cleared with no wait inside, and a late preview is dropped, app/services/documents/SyntaxDocumentController.swift:65",
+      "verdict": "guarded"
+    },
+    "the keep-windows setting": {
+      "writers": "app/AppDelegate.swift",
+      "guard": "written once at launch, app/AppDelegate.swift:84",
+      "verdict": "one writer"
+    },
+    "the folder tree in the sidebar": {
+      "writers": "app/models/workspaces/FolderModel.swift, app/models/workspaces/FolderNode.swift",
+      "guard": "one read per folder, repeated when marked stale, app/models/workspaces/FolderModel.swift:105",
+      "verdict": "guarded"
+    },
+    "the file index": {
+      "writers": "app/services/files/FileIndexService.swift",
+      "guard": "an actor with one updating task that takes every pending change, app/services/files/FileIndexService.swift:54",
+      "verdict": "guarded"
+    },
+    "a highlighter's job queue": {
+      "writers": "app/services/highlighting/HighlightExecutorService.swift",
+      "guard": "Mutex over the queue and the running flag together, app/services/highlighting/HighlightExecutorService.swift:16",
+      "verdict": "guarded"
+    },
+    "memory held by all highlighters": {
+      "writers": "app/services/highlighting/HighlightMemoryService.swift",
+      "guard": "Mutex, app/services/highlighting/HighlightMemoryService.swift:25; a late release only causes another parse",
+      "verdict": "guarded"
+    },
+    "loaded grammars": {
+      "writers": "app/services/highlighting/LanguageRegistryService.swift",
+      "guard": "Mutex over the look-up and the load, app/services/highlighting/LanguageRegistryService.swift:23",
+      "verdict": "guarded"
+    },
+    "a highlighter's text, trees and revision": {
+      "writers": "app/services/highlighting/TreeSitterHighlighterService.swift, app/models/languages/SyntaxLayer.swift",
+      "guard": "an actor, and the change count is compared after its only wait, app/services/highlighting/TreeSitterHighlighterService.swift:84",
+      "verdict": "guarded"
+    },
+    "picture reads for the preview": {
+      "writers": "app/services/previews/LocalImageService.swift",
+      "guard": "main actor, and a cancelled read answers nothing, app/services/previews/LocalImageService.swift:23",
+      "verdict": "guarded"
+    },
+    "the compiled network block list": {
+      "writers": "app/services/previews/PreviewPageService.swift",
+      "guard": "both write the same rules, app/services/previews/PreviewPageService.swift:25",
+      "verdict": "harmless"
+    },
+    "the line at the top of a preview": {
+      "writers": "app/services/previews/PreviewPlaceService.swift",
+      "guard": "main actor, app/services/previews/PreviewPlaceService.swift:11",
+      "verdict": "one writer"
+    },
+    "the text and styling of an open document (NSTextStorage)": {
+      "writers": "app/views/editors/parts/EditorTextArea.swift, app/views/editors/EditorViewController.swift, app/services/documents/DocumentTextService.swift, app/models/documents/TextDocument.swift",
+      "guard": "all on the main thread with no await inside a change; the one reader off it runs while AppKit blocks the main thread, app/models/documents/TextDocument.swift:163-168",
+      "verdict": "guarded"
+    },
+    "color state of one editor (revision, sentRevision, needsReset, painting)": {
+      "writers": "app/views/editors/parts/EditorColorizer.swift",
+      "guard": "one signal stream in order, edits older than a reset dropped, and a result painted only when its revision is the newest, app/views/editors/parts/EditorColorizer.swift:116,151,158",
+      "verdict": "guarded"
+    },
+    "layout, wrap, text size and scroll place of one editor": {
+      "writers": "app/views/editors/EditorViewController.swift",
+      "guard": "the notice hops to the main actor and recomputes from the current values, app/views/editors/EditorViewController.swift:298-303",
+      "verdict": "guarded"
+    },
+    "contents and load state of one preview page": {
+      "writers": "app/views/previews/MarkdownPreviewViewController.swift",
+      "guard": "the older task is cancelled and checked after each await, and the page is filled from the newest text once loaded, app/views/previews/MarkdownPreviewViewController.swift:64,67,92,128",
+      "verdict": "guarded"
+    },
+    "find pasteboard": {
+      "writers": "app/views/previews/MarkdownPreviewViewController.swift",
+      "guard": "macOS shares it between apps on purpose and the last find is the wanted one, app/views/previews/MarkdownPreviewViewController.swift:169",
+      "verdict": "harmless"
+    },
+    "general pasteboard": {
+      "writers": "app/views/sidebars/SidebarViewController.swift",
+      "guard": "the last copy wins on every Mac; nothing here reads it back",
+      "verdict": "harmless"
+    },
+    "sidebar selection, open file and reveal task": {
+      "writers": "app/views/sidebars/SidebarViewController.swift",
+      "guard": "the first task is cancelled and checked after its await, all on the main actor, app/views/sidebars/SidebarViewController.swift:121,145",
+      "verdict": "guarded"
+    },
+    "quick open results, chosen row and pending Return": {
+      "writers": "app/views/search/QuickOpenPanelController.swift",
+      "guard": "the older search is cancelled and checked after its awaits, and Return waits for the newest results, app/views/search/QuickOpenPanelController.swift:171,176,179",
+      "verdict": "guarded"
+    },
+    "values shown in the status bar": {
+      "writers": "app/views/windows/MainSplitViewController.swift",
+      "guard": "main actor class, app/models/editors/StatusBarModel.swift:3",
+      "verdict": "one writer"
+    },
+    "preview mark of a tab (isPreview)": {
+      "writers": "app/views/windows/EditorWindowController.swift, app/views/windows/MainSplitViewController.swift, app/models/documents/TextDocument.swift, app/services/documents/SyntaxDocumentController.swift",
+      "guard": "the check for unsaved text and the swap run in one main actor step, app/services/documents/SyntaxDocumentController.swift:177-181 and app/views/windows/EditorWindowController.swift:76",
+      "verdict": "guarded"
+    },
+    "language and line ending picked for a document": {
+      "writers": "app/views/windows/MainSplitViewController.swift",
+      "guard": "both are choices of one person made one at a time on the main actor",
+      "verdict": "harmless"
+    },
+    "settings textSize, wrapLines, showSidebarInNewWindows": {
+      "writers": "app/views/settings/GeneralSettingsView.swift",
+      "guard": "app/views/settings/SettingsWindowController.swift:6",
+      "verdict": "one writer"
+    },
+    "saved window frame \"Editor\"": {
+      "writers": "app/views/windows/EditorWindowController.swift",
+      "guard": "the last closed window wins, which only decides where the next new window opens",
+      "verdict": "harmless"
+    },
+    "saved window frame \"Settings\"": {
+      "writers": "app/views/settings/SettingsWindowController.swift",
+      "guard": "app/views/settings/SettingsWindowController.swift:6",
+      "verdict": "one writer"
+    },
+    "restorable state of a window": {
+      "writers": "app/views/windows/EditorWindowController.swift, app/views/windows/MainSplitViewController.swift, app/views/editors/EditorViewController.swift, app/views/previews/MarkdownPreviewViewController.swift",
+      "guard": "each window has its own coder",
+      "verdict": "one writer"
+    },
+    "list of open windows for reopening after a crash (defaults key openWindows)": {
+      "writers": "app/models/documents/OpenWindows.swift",
+      "guard": "each window that opens, closes or comes to the front writes the whole list again (app/views/windows/EditorWindowController.swift:173,202,206), so the list is gone only if the first copy crashes in the background before its next window change; macOS keeps its own window record for that case and no text is lost",
+      "verdict": "harmless"
+    },
+    "default app for a file type, and the progress of asking": {
+      "writers": "app/services/defaults/DefaultEditorService.swift",
+      "guard": "the run is refused while progress is set, and progress is set before the first await, app/services/defaults/DefaultEditorService.swift:100,109",
+      "verdict": "guarded"
+    },
+    "link /opt/homebrew/bin/syntax": {
+      "writers": "app/services/system/CommandLineToolService.swift",
+      "guard": "only a link to Syntax is replaced and creating the link fails when the name is taken; the Settings buttons can put it back, app/services/system/CommandLineToolService.swift:35-45",
+      "verdict": "harmless"
+    },
+    "new empty file made by the syntax command": {
+      "writers": "tool/services/files/PathService.swift",
+      "guard": "exclusive create refuses an existing file, tool/services/files/PathService.swift:80",
+      "verdict": "guarded"
+    },
+    "memory arena and budget of one parser": {
+      "writers": "packages/grammars/Sources/Grammars/services/parsers/SyntaxParserService.swift, packages/grammars/Sources/Grammars/services/parsers/SyntaxQueryService.swift, packages/grammars/Sources/Grammars/models/parsers/Budget.swift",
+      "guard": "app/services/highlighting/TreeSitterHighlighterService.swift:6,18; the arena in use is set per thread, packages/grammars/Sources/SyntaxArena/SyntaxArena.c:47",
+      "verdict": "one writer"
+    },
+    "picture written by WindowShot": {
+      "writers": "scripts/WindowShot.swift",
+      "guard": "all run on the main run loop and a flag lets one through, scripts/WindowShot.swift:14-15",
+      "verdict": "guarded"
+    }
+  },
+  "kept": {
+    "packages/grammars/vendor": "f6af0a57248b"
+  },
+  "misses": [],
+  "seal": "aee4ff45a5d0"
+}

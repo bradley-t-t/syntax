@@ -10,7 +10,7 @@ final class DocumentDiskService {
     }
 
     private(set) var deletedFile: DeletedFile?
-    private var fileWatcher: DocumentFileWatcher?
+    private var fileWatcher: DocumentFileWatcherService?
 
     nonisolated init() {}
 
@@ -18,7 +18,7 @@ final class DocumentDiskService {
     func watchFile(of document: TextDocument) {
         fileWatcher = nil
         if let fileURL = document.fileURL {
-            fileWatcher = DocumentFileWatcher(url: fileURL, events: [.delete, .rename, .write, .extend]) { [weak self, weak document] in
+            fileWatcher = DocumentFileWatcherService(url: fileURL, events: [.delete, .rename, .write, .extend]) { [weak self, weak document] in
                 guard let self, let document else { return }
                 // Another file may stand in its place now.
                 watchFile(of: document)
@@ -28,7 +28,7 @@ final class DocumentDiskService {
             var folder = deletedFile.url
             repeat {
                 folder.deleteLastPathComponent()
-                fileWatcher = DocumentFileWatcher(url: folder, events: [.delete, .rename, .write]) { [weak self, weak document] in
+                fileWatcher = DocumentFileWatcherService(url: folder, events: [.delete, .rename, .write]) { [weak self, weak document] in
                     guard let self, let document else { return }
                     watchFile(of: document)
                 }

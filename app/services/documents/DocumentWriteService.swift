@@ -10,6 +10,8 @@ final class DocumentWriteService: Sendable {
         var versionDate: Date?
         /// The bytes to save, while AppKit writes them itself.
         var dataToWrite: Data?
+        /// The document's own file and what it must still hold, while AppKit replaces it.
+        var ownFile: (url: URL, known: ContentDigest)?
         var replacement: FileReplacementService.Replacement?
 
         var needsVersion: Bool { versionDate.map { $0.timeIntervalSinceNow < -3600 } ?? true }
@@ -60,11 +62,21 @@ final class DocumentWriteService: Sendable {
                     }
                     return
                 }
+                // The volume cannot swap files.
+                if try FileReplacementService.move(data, to: url, expecting: known, keepingVersion: state.needsVersion) {
+                    fileState.withLock { state in
+                        state.known = ContentDigest(of: data)
+                        if state.needsVersion { state.versionDate = .now }
+                    }
+                    return
+                }
             } catch {
                 // The check after every save finds the other text and asks.
                 throw CocoaError(.userCancelled)
             }
+            fileState.withLock { $0.ownFile = (url, known) }
         }
+        defer { fileState.withLock { $0.ownFile = nil } }
         do {
             try writeWithAppKit()
         } catch let error as CocoaError where error.code == .fileWriteInvalidFileName {
@@ -76,5 +88,19 @@ final class DocumentWriteService: Sendable {
             }
         }
         fileState.withLock { $0.known = ContentDigest(of: data) }
+    }
+
+    /// Looks at the document's own file once more, as late as AppKit allows: after it wrote the new file elsewhere, or before it
+    /// writes over the old one.
+    func writeForAppKit(to place: URL, write: () throws -> Void) throws {
+        guard let file = fileState.withLock({ $0.ownFile }) else { return try write() }
+        let writesInPlace = place.resolvingSymlinksInPath() == file.url.resolvingSymlinksInPath()
+        do {
+            if writesInPlace { try FileReplacementService.check(file.url, expecting: file.known) }
+            try write()
+            if !writesInPlace { try FileReplacementService.check(file.url, expecting: file.known) }
+        } catch is FileReplacementService.ChangedMeanwhile {
+            throw CocoaError(.userCancelled)
+        }
     }
 }

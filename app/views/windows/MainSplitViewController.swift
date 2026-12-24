@@ -98,7 +98,7 @@ final class MainSplitViewController: NSSplitViewController {
         if let document, document.showsPage {
             page = MarkdownPreviewViewController()
         } else if let document {
-            editor = EditorViewController(textStorage: document.textStorage, highlighter: TreeSitterHighlighter(), theme: .standard)
+            editor = EditorViewController(textStorage: document.textStorage, highlighter: TreeSitterHighlighterService(), theme: .standard)
             editor?.delegate = self
         }
         status.position = CursorPosition(line: 1, column: 1)

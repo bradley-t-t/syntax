@@ -5,7 +5,7 @@ import Foundation
 final class FolderModel {
     let rootURL: URL
     let root: FolderNode
-    let index: FileIndex
+    let index: FileIndexService
 
     private let observers = NSHashTable<AnyObject>.weakObjects()
 
@@ -13,7 +13,7 @@ final class FolderModel {
         self.rootURL = rootURL
         let realPath = FolderReaderService.realPath(of: rootURL.path) ?? rootURL.path
         root = FolderNode(rootURL: rootURL, realPath: realPath)
-        index = FileIndex(rootPath: realPath)
+        index = FileIndexService(rootPath: realPath)
         // Watching starts before the first read, so nothing falls between the two.
         let watcher = FolderWatcherService(path: realPath)
         watching = Task { [weak self] in

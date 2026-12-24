@@ -2,7 +2,7 @@ import AppKit
 
 /// The editor above the status bar, a formatted page, or a hint when no file is open.
 final class DocumentPaneViewController: NSViewController {
-    private let statusBar: StatusBarView
+    private let statusBar: StatusBar
     private let hintLabel = NSTextField(labelWithString: "")
     private var content: NSViewController?
 
@@ -12,7 +12,7 @@ final class DocumentPaneViewController: NSViewController {
     }
 
     init(status: StatusBarModel) {
-        statusBar = StatusBarView(model: status)
+        statusBar = StatusBar(model: status)
         super.init(nibName: nil, bundle: nil)
     }
 

@@ -18,7 +18,8 @@ final class TextDocument: ConcurrentDocument {
     let sheets = DocumentSheetService()
 
     private var isRestoringWindow = false
-    private var printedSpans: [TokenSpan] = []
+    /// Colors for printing, with the text they were worked out for.
+    private var printedColors: (text: String, spans: [TokenSpan])?
     private(set) var savesUnderWay = 0
     /// Text just taken from the file, until AppKit counts that as an edit.
     private var loadedText: String?
@@ -249,6 +250,14 @@ final class TextDocument: ConcurrentDocument {
         }
     }
 
+    nonisolated override func write(
+        to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType, originalContentsURL: URL?
+    ) throws {
+        try writer.writeForAppKit(to: url) {
+            try super.write(to: url, ofType: typeName, for: saveOperation, originalContentsURL: originalContentsURL)
+        }
+    }
+
     // MARK: Autosaving
 
     func saveAfterPause() {
@@ -412,11 +421,11 @@ final class TextDocument: ConcurrentDocument {
     override func printDocument(_ sender: Any?) {
         guard !showsPage else { return super.printDocument(sender) }
         Task {
-            let highlighter = TreeSitterHighlighter()
+            let highlighter = TreeSitterHighlighterService()
             let text = textStorage.string
             await highlighter.reset(text: text, language: language, revision: 0)
             let whole = NSRange(location: 0, length: (text as NSString).length)
-            printedSpans = (try? await highlighter.highlights(in: whole).spans) ?? []
+            printedColors = (text, (try? await highlighter.highlights(in: whole).spans) ?? [])
             super.printDocument(sender)
         }
     }
@@ -425,6 +434,9 @@ final class TextDocument: ConcurrentDocument {
         let info = printInfo.copy() as? NSPrintInfo ?? NSPrintInfo()
         for (key, value) in settings { info.dictionary()[key] = value }
         if showsPage, let operation = editorWindow?.printOperation(fileName: displayName, printInfo: info) { return operation }
-        return PrintService.operation(text: textStorage.string, spans: printedSpans, fileName: displayName, printInfo: info)
+        let text = textStorage.string
+        // The text may have changed since, and old colors would land on the wrong words.
+        let spans = printedColors.flatMap { $0.text == text ? $0.spans : nil } ?? []
+        return PrintService.operation(text: text, spans: spans, fileName: displayName, printInfo: info)
     }
 }

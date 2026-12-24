@@ -1,8 +1,7 @@
 import AppKit
 import WebKit
 
-/// Shows a Markdown file as a formatted page.
-final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegate, NSMenuItemValidation, PreviewFindBarViewDelegate {
+final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegate, NSMenuItemValidation, PreviewFindBarDelegate {
     /// Text longer than this takes seconds to lay out as a page.
     static let byteLimit = 50_000_000
     private static let placeKey = "pageTopLine"
@@ -12,10 +11,10 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
 
     private let renderer = MarkdownRenderService()
     private let place = PreviewPlaceService()
-    private let background = PreviewBackgroundView()
-    private let findBar = PreviewFindBarView()
+    private let background = PreviewBackground()
+    private let findBar = PreviewFindBar()
     private let notice = NSTextField(labelWithString: "This page could not be shown.")
-    private var webView: PreviewWebView?
+    private var webView: PreviewWebPage?
     private var pageState = PageState.none
     private var baseURL: URL?
     private var html: String?
@@ -103,7 +102,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     }
 
     private func addWebView(_ configuration: WKWebViewConfiguration) {
-        let webView = PreviewWebView(frame: view.bounds, configuration: configuration)
+        let webView = PreviewWebPage(frame: view.bounds, configuration: configuration)
         webView.navigationDelegate = self
         webView.onDismiss = { [weak self] in
             guard let self, hasFindMark else { return }
@@ -122,7 +121,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     private func loadPage() {
         if waitingLine == nil { waitingLine = place.line }
         pageState = .requested
-        webView?.loadHTMLString(PreviewPageService.page, baseURL: baseURL)
+        webView?.loadHTMLString(PreviewPageConstants.page, baseURL: baseURL)
     }
 
     private func fillPage() {
@@ -210,7 +209,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
         }
     }
 
-    func findBarDidChangeText(_ findBar: PreviewFindBarView) {
+    func findBarDidChangeText(_ findBar: PreviewFindBar) {
         findBar.showsNotFound = false
         guard !findBar.text.isEmpty else { return clearFindMark() }
         findText = findBar.text
@@ -219,11 +218,11 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
         find(backwards: false)
     }
 
-    func findBar(_ findBar: PreviewFindBarView, findBackwards: Bool) {
+    func findBar(_ findBar: PreviewFindBar, findBackwards: Bool) {
         find(backwards: findBackwards)
     }
 
-    func findBarDidClose(_ findBar: PreviewFindBarView) {
+    func findBarDidClose(_ findBar: PreviewFindBar) {
         background.findBar = nil
         clearFindMark()
         focus()
