@@ -30,17 +30,17 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         self.folder = folder
         self.opener = opener
         tabHost = host?.window
-        content = MainSplitViewController(folder: folder, opener: opener, sidebar: host?.content.sidebarLayout)
+        content = MainSplitViewController(folder: folder, opener: opener, layout: host?.content.panelLayout)
         let window = NSWindow(contentViewController: content)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.identifier = NSUserInterfaceItemIdentifier("editor")
         window.toolbarStyle = .unified
         window.tabbingMode = .preferred
-        window.backgroundColor = Theme.standard.background
+        window.backgroundColor = ThemeService.shared.theme.background
         window.titlebarAppearsTransparent = true
         window.registerForDraggedTypes([.fileURL])
         window.minSize = NSSize(width: MainSplitViewController.paneMinimum, height: 240)
-        window.setContentSize(NSSize(width: 960, height: 640))
+        window.setContentSize(NSSize(width: 1180, height: 720))
         super.init(window: window)
         window.delegate = self
         if let host = host?.window {
@@ -48,7 +48,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         } else {
             placeWindow(window)
         }
+        window.toolbar = makeToolbar()
         applyFolder()
+        NotificationCenter.default.addObserver(self, selector: #selector(themeDidChange), name: ThemeService.didChange, object: nil)
     }
 
     @available(*, unavailable)
@@ -81,6 +83,24 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         return [self] + others.filter { $0 !== self }
     }
 
+    /// The files in this window's tabs, in the order of the tabs.
+    func updateOpenFiles(among open: [EditorWindowController]) {
+        let group = window?.tabGroup?.windows.compactMap { $0.windowController as? EditorWindowController } ?? [self]
+        content.show(openFiles: group.filter { tab in tab.document != nil && open.contains { $0 === tab } }.map {
+            NavigatorModel.OpenFile(id: ObjectIdentifier($0), name: $0.textDocument?.displayName ?? "", isCurrent: $0 === self)
+        })
+    }
+
+    /// Shows a folder beside the files already open here.
+    func showFolder(at url: URL) {
+        guard let model = SyntaxDocumentController.current?.folderModel(for: url) else { return }
+        for tab in tabs { tab.folder = model }
+    }
+
+    @objc private func themeDidChange() {
+        window?.backgroundColor = ThemeService.shared.theme.background
+    }
+
     func moveCursor(to position: CursorPosition) {
         content.moveCursor(to: position)
     }
@@ -101,12 +121,14 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     // Asked before the window changes size, because the panes on show set how narrow it can get.
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
-        content.makeRoom(for: frameSize.width)
+        content.makeRoom(for: frameSize.width, isWide: false)
         return frameSize
     }
 
     func windowDidResize(_ notification: Notification) {
-        if let window { content.makeRoom(for: window.frame.width) }
+        guard let window else { return }
+        content.makeRoom(for: window.frame.width)
+        content.applyPendingWidths()
     }
 
     // MARK: Showing
@@ -138,7 +160,6 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         guard let window else { return }
         // Windows of different folders never merge into one set of tabs.
         window.tabbingIdentifier = folder?.rootURL.path ?? "files"
-        window.toolbar = makeToolbar()
         applyRestoration()
         updateTitle()
     }
@@ -206,10 +227,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         SyntaxDocumentController.current?.windowsDidChange()
     }
 
-    /// The sidebar looks the same in every tab, so the others take on its width, open folders and place as this one is left.
+    /// The panels look the same in every tab, so the others take on their widths, open folders and place as this one is left.
     func windowDidResignMain(_ notification: Notification) {
-        guard let layout = content.sidebarLayout else { return }
-        for tab in tabs.dropFirst() where tab.folder === folder { tab.content.sidebarLayout = layout }
+        let layout = content.panelLayout
+        for tab in tabs.dropFirst() where tab.folder === folder { tab.content.panelLayout = layout }
     }
 
     func window(_ window: NSWindow, willEncodeRestorableState state: NSCoder) {
@@ -263,9 +284,8 @@ extension NSDraggingInfo {
 // MARK: - Toolbar
 
 extension EditorWindowController: NSToolbarDelegate {
-    // Toolbars with one identifier copy each other's items, so windows with and without a sidebar need two.
     private func makeToolbar() -> NSToolbar {
-        let toolbar = NSToolbar(identifier: folder == nil ? "file" : "folder")
+        let toolbar = NSToolbar(identifier: "panels")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
@@ -273,7 +293,7 @@ extension EditorWindowController: NSToolbarDelegate {
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        folder == nil ? [] : [.toggleSidebar, .sidebarTrackingSeparator]
+        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, .inspectorTrackingSeparator, .flexibleSpace, .toggleInspector]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {

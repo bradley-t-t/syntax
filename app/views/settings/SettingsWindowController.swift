@@ -5,11 +5,18 @@ import SwiftUI
 final class SettingsWindowController: NSWindowController {
     static let shared = SettingsWindowController()
 
+    /// In the order of the toolbar.
+    enum Pane: Int {
+        case general, appearance, assistant, defaultEditor
+    }
+
     private let panes = NSTabViewController()
 
     init() {
         panes.tabStyle = .toolbar
         panes.addTabViewItem(Self.pane("General", symbol: "gearshape", GeneralSettingsView()))
+        panes.addTabViewItem(Self.pane("Appearance", symbol: "paintpalette", AppearanceSettingsView()))
+        panes.addTabViewItem(Self.pane("Assistant", symbol: "sparkles", AssistantSettingsView()))
         panes.addTabViewItem(Self.pane("Default Editor", symbol: "doc.text", DefaultEditorSettingsView()))
 
         let window = NSWindow(contentViewController: panes)
@@ -27,9 +34,9 @@ final class SettingsWindowController: NSWindowController {
         fatalError("init(coder:) is not supported")
     }
 
-    func showDefaultEditor() {
+    func show(_ pane: Pane) {
         showWindow(nil)
-        panes.selectedTabViewItemIndex = 1
+        panes.selectedTabViewItemIndex = pane.rawValue
     }
 
     private static func pane(_ title: String, symbol: String, _ view: some View) -> NSTabViewItem {

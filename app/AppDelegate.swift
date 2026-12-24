@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         keepWindowsAfterQuitting()
+        ThemeService.shared.applyMode()
         documents.prepareToReopenWindows()
         let copies = FileReplacementService.abandonedCopies()
         Task { await FileReplacementService.keepAbandoned(copies) }
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.servicesProvider = services
         receiveOpenRequests()
+        UpdateService.shared.start()
     }
 
     /// Called on whichever thread finished restoring.
@@ -32,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         OpenWindows.forget()
+        UpdateService.shared.finishQuitting()
     }
 
     /// Files changed on a volume that sends no change notices are noticed here.
@@ -84,12 +87,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if domain?[key] == nil { UserDefaults.standard.set(true, forKey: key) }
     }
 
+    @objc func showAbout(_ sender: Any?) {
+        AboutWindowController.shared.showWindow(sender)
+    }
+
+    @objc func checkForUpdates(_ sender: Any?) {
+        SettingsWindowController.shared.show(.general)
+        Task { await UpdateService.shared.check() }
+    }
+
     @objc func showSettings(_ sender: Any?) {
         SettingsWindowController.shared.showWindow(sender)
     }
 
     /// Shows how to make Syntax the default editor. macOS asks about each file type, so nothing changes from the menu.
     @objc func showDefaultEditorSettings(_ sender: Any?) {
-        SettingsWindowController.shared.showDefaultEditor()
+        SettingsWindowController.shared.show(.defaultEditor)
     }
 }

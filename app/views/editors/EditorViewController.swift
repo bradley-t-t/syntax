@@ -81,6 +81,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         center.addObserver(self, selector: #selector(textWillProcess), name: NSTextStorage.willProcessEditingNotification, object: textStorage)
         center.addObserver(self, selector: #selector(textDidProcess), name: NSTextStorage.didProcessEditingNotification, object: textStorage)
         center.addObserver(self, selector: #selector(didScroll), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
+        center.addObserver(self, selector: #selector(themeDidChange), name: ThemeService.didChange, object: nil)
         center.addObserver(self, selector: #selector(settingsDidChange), name: UserDefaults.didChangeNotification, object: nil)
     }
 
@@ -292,6 +293,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         let line = topLine
         applyStyle()
         scroll(.top(line: line))
+    }
+
+    @objc private func themeDidChange() {
+        theme = ThemeService.shared.theme
     }
 
     // Arrives on whichever thread changed a default.

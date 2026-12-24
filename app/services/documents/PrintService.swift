@@ -41,7 +41,7 @@ enum PrintService {
     }
 
     private static func attributed(_ text: String, _ spans: [TokenSpan]) -> NSAttributedString {
-        let theme = Theme.standard
+        let theme = ThemeService.shared.theme
         let result = NSMutableAttributedString(string: text, attributes: [
             .font: theme.font(size: textSize), .foregroundColor: theme.text
         ])

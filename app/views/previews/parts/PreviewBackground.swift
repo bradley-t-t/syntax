@@ -15,7 +15,7 @@ final class PreviewBackground: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = Theme.standard.background.cgColor
+        layer?.backgroundColor = ThemeService.shared.theme.background.cgColor
     }
 
     override func layout() {
