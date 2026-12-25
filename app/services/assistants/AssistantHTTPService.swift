@@ -5,7 +5,8 @@ enum AssistantHTTPService {
     /// A local model can take minutes to read a long file before its first word.
     private static let replyTimeout: TimeInterval = 600
     private static let listTimeout: TimeInterval = 15
-    private static let unsupportedStatuses: Set = [400, 404, 405, 422]
+    /// How a service answers a request it cannot accept as written.
+    static let unsupportedStatuses: Set = [400, 404, 405, 422]
 
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral

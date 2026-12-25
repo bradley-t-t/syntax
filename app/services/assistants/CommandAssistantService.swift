@@ -30,6 +30,7 @@ struct CommandAssistantService: AssistantReplying {
         let type: String
         let event: Inner?
         let is_error: Bool?
+        let api_error_status: Int?
         let result: String?
         let usage: Usage?
         let item: Item?
@@ -243,7 +244,8 @@ struct CommandAssistantService: AssistantReplying {
                     reply.yield(.text(hasText ? "\n\n" + text : text))
                     hasText = true
                 } else if event.type == "result", event.is_error == true {
-                    throw AssistantError.refused(event.result ?? "\(provider.name) reported an error.")
+                    let problem = event.result ?? "\(provider.name) reported an error."
+                    throw AssistantHTTPService.unsupportedStatuses.contains(event.api_error_status ?? 0) ? AssistantError.unsupported(problem) : .refused(problem)
                 } else if event.type == "result", request.choices.speed == .fast, event.usage?.speed == "standard" {
                     reply.yield(.note(AssistantPromptConstants.usualSpeedNote))
                 } else if event.type == "turn.failed" || event.type == "error" {

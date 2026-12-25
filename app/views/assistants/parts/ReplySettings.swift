@@ -58,7 +58,7 @@ struct ReplySettings: View {
                 ForEach(values, id: \.self) { Text(title($0)).tag(Value?.some($0)) }
             }
             .labelsHidden()
-            .frame(width: Self.pickerWidth)
+            .frame(width: Self.pickerWidth, alignment: .trailing)
         }
     }
 }

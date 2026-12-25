@@ -12,26 +12,28 @@ struct ModelPicker: View {
         Button { isOpen.toggle() } label: {
             HStack(spacing: 4) {
                 Text(service.model?.title ?? "Choose a Model").lineLimit(1).truncationMode(.middle)
-                if let summary { Text(summary).lineLimit(1).foregroundStyle(.tint).layoutPriority(1) }
+                if let summary { Text(summary).lineLimit(1).foregroundStyle(Color(nsColor: .linkColor)) }
                 Image(systemName: "chevron.up.chevron.down").imageScale(.small)
             }
             .foregroundStyle(.quiet)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help("Choose the model that answers, and how it answers")
+        .help(summary.map { "\(service.model?.title ?? ""): \($0)" } ?? "Choose the model that answers, and how it answers")
         .accessibilityLabel("Model: \(service.model?.title ?? "none")\(summary.map { ", " + $0 } ?? "")")
         .popover(isPresented: $isOpen, arrowEdge: .top) { list }
         .task { await service.refreshModels() }
     }
 
-    /// The effort and speed the user chose, when they are not the usual ones.
+    /// What the user chose for this model, without what is left as usual.
     private var summary: String? {
         let choices = service.modelChoices
         let effort = choices.effort.flatMap { effort in
             service.model?.options.map { $0.isSwitch || effort == .none ? "Thinking " + $0.title(of: effort) : effort.title }
         }
-        let parts = [effort, choices.speed?.title].compactMap(\.self)
+        let length = choices.length.map { "\($0.title) Replies" }
+        let temperature = choices.temperature.map { "Temperature " + $0.formatted(.number.precision(.fractionLength(1))) }
+        let parts = [effort, choices.speed?.title, length, temperature].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
@@ -41,8 +43,7 @@ struct ModelPicker: View {
                 .textFieldStyle(.roundedBorder)
                 .focused($isSearching)
                 .onSubmit {
-                    if let first = service.connections.lazy.flatMap(matches).first { service.model = first }
-                    isOpen = false
+                    if !search.isEmpty, let first = service.connections.lazy.flatMap(matches).first { service.model = first }
                 }
                 .padding(10)
             Divider()
