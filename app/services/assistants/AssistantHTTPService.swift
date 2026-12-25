@@ -59,7 +59,10 @@ enum AssistantHTTPService {
     private static func check(_ response: URLResponse, _ data: Data) throws {
         guard let status = (response as? HTTPURLResponse)?.statusCode, status != 200 else { return }
         let host = response.url?.host() ?? "The server"
-        throw AssistantError.refused(problem(in: data) ?? "\(host) answered with error \(status).")
+        let problem = problem(in: data) ?? "\(host) answered with error \(status)."
+        // Some services answer a bad key as a bad request.
+        let isAboutKey = status == 401 || status == 400 && problem.localizedCaseInsensitiveContains("api key")
+        throw isAboutKey ? AssistantError.signedOut(problem) : AssistantError.refused(problem)
     }
 
     /// Each service words its errors in a shape of its own.

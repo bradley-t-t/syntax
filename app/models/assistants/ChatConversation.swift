@@ -10,6 +10,8 @@ final class ChatConversation {
     var draft = ""
     /// The lines selected in the editor, which the next message is about.
     var selection: ClosedRange<Int>?
+    /// The service to sign in to before the last question can be answered.
+    var signIn: AssistantProvider?
 
     @ObservationIgnored private weak var document: TextDocument?
     @ObservationIgnored private var replying: Task<Void, Never>?
@@ -51,6 +53,10 @@ final class ChatConversation {
         startReply()
     }
 
+    func askToSignIn() {
+        signIn = AssistantConnectionService.shared.model.flatMap { AssistantProviderConstants.provider($0.providerID) }
+    }
+
     func stop() {
         replying?.cancel()
     }
@@ -87,7 +93,13 @@ final class ChatConversation {
                     show(reply)
                 }
             } catch {
-                if !Task.isCancelled { reply.problem = Self.explain(error) }
+                if !Task.isCancelled {
+                    reply.problem = Self.explain(error)
+                    if case .signedOut? = error as? AssistantError {
+                        reply.needsSignIn = true
+                        askToSignIn()
+                    }
+                }
             }
             reply.isThinking = false
             reply.parts = ReplyPartUtility.parts(of: reply.text)

@@ -42,18 +42,64 @@ struct CommandAssistantService: AssistantReplying {
     }
 
     func models() async throws -> [AssistantModel] {
-        _ = try await program()
+        try await checkSignIn(program())
         let names = provider.kind == .claudeCode
             ? [("", "Claude Code"), ("opus", "Claude Opus"), ("sonnet", "Claude Sonnet"), ("haiku", "Claude Haiku"), ("fable", "Claude Fable")]
             : [("", "Codex")]
         return names.map { AssistantModel(providerID: provider.id, name: $0.0, title: $0.1) }
     }
 
+    private var signedOut: AssistantError { .signedOut("You are signed out of \(provider.name).") }
+
+    /// Both programs report failure when nobody is signed in.
+    private func checkSignIn(_ program: URL) async throws {
+        let status = try await run(program, provider.kind == .codex ? ["login", "status"] : ["auth", "status"])
+        guard status == 0 else { throw signedOut }
+    }
+
+    /// Opens the browser, and returns once the user has signed in there.
+    func signIn() async throws {
+        let status = try await run(program(), provider.kind == .codex ? ["login"] : ["auth", "login"])
+        try Task.checkCancellation()
+        guard status == 0 else { throw AssistantError.refused("The sign-in did not finish. Try again.") }
+    }
+
+    /// Runs the program to its end and returns its status. Cancelling ends it early.
+    private func run(_ program: URL, _ arguments: [String]) async throws -> Int32 {
+        let process = Process()
+        process.executableURL = program
+        process.arguments = arguments
+        process.environment = Self.environment(for: program)
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { ended in
+                process.terminationHandler = { ended.resume(returning: $0.terminationStatus) }
+                do {
+                    try process.run()
+                } catch {
+                    process.terminationHandler = nil
+                    ended.resume(throwing: error)
+                }
+            }
+        } onCancel: {
+            if process.isRunning { process.terminate() }
+        }
+    }
+
+    /// An app opened from Finder has a short path, and either program may need node from its own folder.
+    private static func environment(for program: URL) -> [String: String] {
+        var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = [program.deletingLastPathComponent().path, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"].joined(separator: ":")
+        return environment
+    }
+
     /// Looks where installers put it, then asks the user's shell.
     func program() async throws -> URL {
         let home = NSHomeDirectory()
         let folders = [
-            "/opt/homebrew/bin", "/usr/local/bin", home + "/.local/bin", home + "/.claude/local", home + "/.npm-global/bin",
+            home + "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", home + "/.claude/local", home + "/.npm-global/bin",
             home + "/.bun/bin", home + "/.volta/bin",
         ]
         let paths = folders.map { $0 + "/" + provider.address }
@@ -97,11 +143,23 @@ struct CommandAssistantService: AssistantReplying {
                 do {
                     try await run(request, model, reply)
                     reply.finish()
+                } catch AssistantError.refused(let message) {
+                    // Each program words this in its own way, so it is asked. A sign-in that ran out still counts as one there.
+                    let isSignedOut = await isSignedOut
+                    reply.finish(throwing: isSignedOut || message.contains("/login") ? signedOut : AssistantError.refused(message))
                 } catch {
                     reply.finish(throwing: error)
                 }
             }
             reply.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private var isSignedOut: Bool {
+        get async {
+            guard let program = try? await program() else { return false }
+            do { try await checkSignIn(program) } catch AssistantError.signedOut { return true } catch {}
+            return false
         }
     }
 
@@ -119,10 +177,7 @@ struct CommandAssistantService: AssistantReplying {
         process.executableURL = program
         process.arguments = arguments(request, model)
         process.currentDirectoryURL = folder
-        var environment = ProcessInfo.processInfo.environment
-        // An app opened from Finder has a short path, and either program may need node from its own folder.
-        environment["PATH"] = [program.deletingLastPathComponent().path, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"].joined(separator: ":")
-        process.environment = environment
+        process.environment = Self.environment(for: program)
         process.standardInput = input
         process.standardOutput = output
         process.standardError = errors

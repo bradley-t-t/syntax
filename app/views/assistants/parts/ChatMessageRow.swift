@@ -60,7 +60,11 @@ struct ChatMessageRow: View {
                 .foregroundStyle(.quiet)
                 .textSelection(.enabled)
             if isLast, !conversation.isReplying {
-                Button("Try Again") { conversation.retry() }.controlSize(.small)
+                HStack {
+                    if message.needsSignIn { Button("Sign In…") { conversation.askToSignIn() } }
+                    Button("Try Again") { conversation.retry() }
+                }
+                .controlSize(.small)
             }
         }
     }

@@ -3,6 +3,7 @@ import SwiftUI
 /// The mark of an AI service, in the color of the text beside it.
 struct ServiceLogo: View {
     let provider: AssistantProvider
+    var size = 16.0
 
     var body: some View {
         Group {
@@ -12,7 +13,7 @@ struct ServiceLogo: View {
                 Image(systemName: "server.rack")
             }
         }
-        .frame(width: 16, height: 16)
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }
