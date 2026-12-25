@@ -96,6 +96,8 @@ final class MainSplitViewController: NSSplitViewController {
         page = nil
         if let document, document.showsPage {
             page = MarkdownPreviewViewController()
+            page?.onEditingChange = { [weak self] in self?.onPageChange?() }
+            page?.onEdit = { [weak self] in self?.pageDidChange(to: $0) }
         } else if let document {
             editor = EditorViewController(textStorage: document.textStorage, highlighter: TreeSitterHighlighterService(), theme: ThemeService.shared.theme)
             editor?.delegate = self
@@ -107,6 +109,7 @@ final class MainSplitViewController: NSSplitViewController {
         navigator.showOutline(of: document)
         pane.show(page ?? editor, hasStatusBar: editor != nil)
         selectDocumentInSidebar()
+        onPageChange?()
     }
 
     /// Takes the language, the line ending and the text of a page from the document.
@@ -124,6 +127,28 @@ final class MainSplitViewController: NSSplitViewController {
             status.hasBOM = document.hasBOM
             navigator.showOutline(of: document)
         }
+    }
+
+    // MARK: Editing a page
+
+    /// Called when a page is shown, or its editing starts or ends.
+    var onPageChange: (() -> Void)?
+
+    /// Nil when there is no page, or none that can be edited.
+    var isEditingPage: Bool? {
+        guard let page, let document, document.canEditPage else { return nil }
+        return page.isEditing
+    }
+
+    @objc func togglePageEditing(_ sender: Any?) {
+        guard let isEditingPage else { return }
+        page?.setEditing(!isEditingPage)
+    }
+
+    private func pageDidChange(to text: String) {
+        guard let document else { return }
+        DocumentTextService.take(text, fromPageOf: document)
+        navigator.showOutline(of: document)
     }
 
     func selectDocumentInSidebar() {
@@ -339,6 +364,9 @@ final class MainSplitViewController: NSSplitViewController {
         case #selector(showOrHideAssistant(_:)):
             menuItem?.title = assistantPanel.isShown ? "Hide Assistant" : "Show Assistant"
             return true
+        case #selector(togglePageEditing(_:)):
+            menuItem?.title = isEditingPage == true ? "Stop Editing Page" : "Edit Page"
+            return isEditingPage != nil
         case #selector(selectLanguage(_:)):
             menuItem?.state = menuItem?.representedObject as? String == document?.language.rawValue ? .on : .off
             return editor != nil

@@ -350,15 +350,18 @@ final class TextDocument: ConcurrentDocument {
         editorWindow?.documentFormatDidChange()
     }
 
-    /// Saving a page nobody can edit would only change the file's date, and a duplicate would open its source.
+    /// Saving a page nobody edited would only change the file's date, and a duplicate would open its source.
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        if showsPage, item.action == #selector(save(_:)) || item.action == #selector(duplicate(_:)) { return false }
+        if showsPage, item.action == #selector(duplicate(_:)) { return false }
+        if showsPage, !hasUnsavedText, item.action == #selector(save(_:)) { return false }
         return super.validateUserInterfaceItem(item)
     }
 
     // MARK: Language
 
     private var isMarkdownFile: Bool { detectedLanguage == .markdown }
+
+    var canEditPage: Bool { !isInViewingMode && textStorage.string.utf8.count <= PageEditorConstants.byteLimit }
 
     private var fitsPage: Bool { textStorage.string.utf8.count <= MarkdownPreviewViewController.byteLimit }
 

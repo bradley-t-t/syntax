@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import WebKit
 
 final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegate, NSMenuItemValidation, PreviewFindBarDelegate {
@@ -27,6 +28,17 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     private var textSizeOffset = 0.0
     private var hasFindMark = false
 
+    private let edits = PageEditService()
+    let bar = PageFormatModel()
+    private(set) var isEditing = false
+    /// Whether the page itself has changed over to the editor.
+    private var isEditorOpen = false
+    /// The text the page was last given or last gave, with plain line endings.
+    private var markdown = ""
+    var onEditingChange: (() -> Void)?
+    /// Called with the whole text after each edit.
+    var onEdit: ((String) -> Void)?
+
     private enum PageState {
         case none, requested, loading, ready
     }
@@ -46,6 +58,9 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     override func viewDidLoad() {
         super.viewDidLoad()
         findBar.delegate = self
+        edits.onText = { [weak self] in self?.pageDidChange(to: $0) }
+        edits.onFormat = { [weak self] in self?.bar.format = $0 }
+        bar.run = { [weak self] in self?.perform($0, with: $1) }
         place.onChange = { [weak self] in self?.view.window?.invalidateRestorableState() }
         NotificationCenter.default.addObserver(
             self, selector: #selector(settingsDidChange), name: UserDefaults.didChangeNotification, object: nil
@@ -62,6 +77,11 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     /// Shows `markdown`, keeping the place on the page. Relative links and pictures start from `baseURL`, the file itself.
     func update(markdown: String, baseURL: URL?) {
         loadViewIfNeeded()
+        let markdown = markdown.replacing("\r\n", with: "\n")
+        // An edit made on the page comes back here once it is in the document.
+        if isEditing, markdown == self.markdown, baseURL == self.baseURL { return }
+        self.markdown = markdown
+        bar.fileURL = baseURL
         refresh?.cancel()
         refresh = Task { [weak self, renderer] in
             let html = await renderer.html(from: markdown)
@@ -86,7 +106,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
 
     private func show(_ html: String, baseURL: URL?) async {
         if webView == nil {
-            guard let configuration = try? await PreviewPageService.configuration(place: place) else {
+            guard let configuration = try? await PreviewPageService.configuration(place: place, edits: edits) else {
                 notice.isHidden = false
                 return
             }
@@ -109,6 +129,10 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
             guard let self, hasFindMark else { return }
             clearFindMark()
         }
+        webView.canUndoEdit = { [weak self] in self?.bar.format.canUndo == true }
+        webView.canRedoEdit = { [weak self] in self?.bar.format.canRedo == true }
+        webView.onCommand = { [weak self] in self?.perform($0) }
+        webView.isEditingPage = isEditing
         // A link preview loads the linked page.
         webView.allowsLinkPreview = false
         webView.setAccessibilityLabel("Formatted Markdown")
@@ -122,12 +146,13 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     private func loadPage() {
         if waitingLine == nil { waitingLine = place.line }
         pageState = .requested
+        isEditorOpen = false
         webView?.loadHTMLString(PreviewPageConstants.page(theme: ThemeService.shared.theme), baseURL: baseURL)
     }
 
     private func fillPage() {
         guard let html, let webView else { return }
-        run("show(html)", ["html": html])
+        if isEditing { fillEditor() } else { run("show(html)", ["html": html]) }
         if let line = waitingLine {
             waitingLine = nil
             scrollToLine(line)
@@ -254,6 +279,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(formatPage(_:)) { return validateFormatItem(menuItem) }
         guard menuItem.action == #selector(performTextFinderAction(_:)) else { return true }
         return switch NSTextFinder.Action(rawValue: menuItem.tag) {
         case .showFindInterface, .setSearchString: true
@@ -272,11 +298,14 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
         Task { @MainActor [weak self] in self?.matchTextSize() }
     }
 
-    /// The page holds its colors, so it is loaded again at the same place.
     @objc private func themeDidChange() {
         notice.textColor = ThemeService.shared.theme.gutterText
         background.needsDisplay = true
-        if webView != nil, html != nil { loadPage() }
+        if pageState == .ready {
+            run("setStyle(style)", ["style": PreviewPageConstants.style(theme: ThemeService.shared.theme)])
+        } else if webView != nil, html != nil {
+            loadPage()
+        }
     }
 
     private var settingsTextSize: Double {
@@ -291,6 +320,84 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
     private func matchTextSize() {
         let zoom = textSize / Self.standardTextSize
         if let webView, webView.pageZoom != zoom { webView.pageZoom = zoom }
+    }
+
+    // MARK: Editing
+
+    /// Turns the page into its own editor and back, at the same place.
+    func setEditing(_ isOn: Bool) {
+        guard isOn != isEditing else { return }
+        if isOn {
+            isEditing = true
+            webView?.isEditingPage = true
+            background.formatBar = NSHostingView(rootView: PageFormatBar(model: bar))
+            if pageState == .ready { fillEditor() }
+            onEditingChange?()
+            focus()
+        } else {
+            Task { await finishEditing() }
+        }
+    }
+
+    private func closeEditor() {
+        isEditing = false
+        isEditorOpen = false
+        webView?.isEditingPage = false
+        background.formatBar = nil
+        onEditingChange?()
+    }
+
+    private func fillEditor() {
+        let arguments: [String: Any] = ["text": markdown, "settingsLines": MarkdownRenderService.frontMatterLength(of: markdown)]
+        guard !isEditorOpen else { return run("editor.setText(text, settingsLines)", arguments) }
+        guard let program = try? PageEditorConstants.program() else { return }
+        isEditorOpen = true
+        webView?.evaluateJavaScript(program + "; null", in: nil, in: PreviewPageService.world)
+        run("startEditing(text, settingsLines)", arguments)
+    }
+
+    /// The last keys may still be on their way, so the page is asked for its text before it is shown for reading.
+    private func finishEditing() async {
+        if isEditorOpen, let webView {
+            let text = try? await webView.callAsyncJavaScript("return editor?.text", arguments: [:], in: nil, contentWorld: PreviewPageService.world)
+            if let text = text as? String { pageDidChange(to: text) }
+        }
+        let html = await renderer.html(from: markdown)
+        self.html = html
+        closeEditor()
+        if pageState == .ready { run("stopEditing(html)", ["html": html]) }
+        focus()
+    }
+
+    private func pageDidChange(to text: String) {
+        guard isEditing, text != markdown else { return }
+        markdown = text
+        onEdit?(text)
+    }
+
+    func perform(_ command: PageCommand, with value: [String: String] = [:]) {
+        guard isEditorOpen else { return }
+        view.window?.makeFirstResponder(webView)
+        run("editor.run(name, value)", ["name": command.rawValue, "value": value])
+    }
+
+    /// The Format menu's items, each named after its command.
+    @objc func formatPage(_ sender: NSMenuItem) {
+        guard let command = (sender.representedObject as? String).flatMap(PageCommand.init) else { return }
+        switch command {
+        case .link: bar.asksForLink = true
+        case .image: bar.asksForImage = true
+        default: perform(command)
+        }
+    }
+
+    private func validateFormatItem(_ item: NSMenuItem) -> Bool {
+        guard isEditing, let command = (item.representedObject as? String).flatMap(PageCommand.init) else {
+            item.state = .off
+            return false
+        }
+        item.state = bar.format.isOn(command) ? .on : .off
+        return bar.format.allows(command)
     }
 
     // MARK: Web view
@@ -315,6 +422,7 @@ final class MarkdownPreviewViewController: NSViewController, WKNavigationDelegat
         guard let html else { return }
         // Text that ends the page every time would restart it forever.
         guard html != fatalHTML else {
+            if isEditing { closeEditor() }
             notice.isHidden = false
             webView.isHidden = true
             return

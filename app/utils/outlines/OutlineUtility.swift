@@ -60,7 +60,8 @@ enum OutlineUtility {
     private static func clean(_ title: String, _ language: LanguageID) -> String {
         var title = title
         if language == .markdown {
-            title = title.replacing(/\[([^\]]*)\]\([^)]*\)/) { String($0.1) }.replacing(/[*`]|\s+#+\s*$/, with: "")
+            title = title.replacing(/\[\^[^\]]+\]/, with: "").replacing(/!?\[([^\]]*)\]\([^)]*\)/) { String($0.1) }
+                .replacing(/\\([[:punct:]])|~~|[*`]|\s+#+\s*$/) { $0.1.map(String.init) ?? "" }
         } else if language == .html {
             title = title.replacing(/<[^>]*>/, with: "")
         }

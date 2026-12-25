@@ -1,6 +1,6 @@
 import AppKit
 
-/// Holds the page, with the find bar above it while that is open.
+/// Holds the page, with the format bar above it while it is edited, and the find bar while that is open.
 final class PreviewBackground: NSView {
     var page: NSView? {
         didSet { replace(oldValue, with: page) }
@@ -8,6 +8,10 @@ final class PreviewBackground: NSView {
 
     var findBar: NSView? {
         didSet { replace(oldValue, with: findBar) }
+    }
+
+    var formatBar: NSView? {
+        didSet { replace(oldValue, with: formatBar) }
     }
 
     override var acceptsFirstResponder: Bool { true }
@@ -22,7 +26,9 @@ final class PreviewBackground: NSView {
         super.layout()
         let barHeight = findBar == nil ? 0 : PreviewFindBar.height
         findBar?.frame = NSRect(x: 0, y: bounds.height - barHeight, width: bounds.width, height: barHeight)
-        page?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - barHeight)
+        let formatHeight = formatBar == nil ? 0 : PageFormatBar.height
+        formatBar?.frame = NSRect(x: 0, y: bounds.height - barHeight - formatHeight, width: bounds.width, height: formatHeight)
+        page?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - barHeight - formatHeight)
     }
 
     private func replace(_ old: NSView?, with new: NSView?) {

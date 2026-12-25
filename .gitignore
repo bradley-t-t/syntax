@@ -13,3 +13,4 @@ xcuserdata/
 *.p12
 *.pem
 .env*
+node_modules/
