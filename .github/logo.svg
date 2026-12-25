@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="84 89 846 846" fill="none">
+  <title>Syntax</title>
+  <defs>
+    <linearGradient id="upper" gradientUnits="userSpaceOnUse" x1="0" y1="140" x2="0" y2="592">
+      <stop stop-color="#1e8bff"/>
+      <stop offset="1" stop-color="#0a64e6"/>
+    </linearGradient>
+    <linearGradient id="lower" gradientUnits="userSpaceOnUse" x1="0" y1="432" x2="0" y2="884">
+      <stop stop-color="#ff4f6d"/>
+      <stop offset="1" stop-color="#ec2a50"/>
+    </linearGradient>
+    <linearGradient id="overlap" gradientUnits="userSpaceOnUse" x1="0" y1="432" x2="0" y2="592">
+      <stop stop-color="#7d45e2"/>
+      <stop offset="1" stop-color="#7840dc"/>
+    </linearGradient>
+  </defs>
+  <g stroke-width="160" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="url(#lower)" d="M648 804H604A116 116 0 0 1 488 688V624A112 112 0 0 0 376 512H366"/>
+    <path stroke="url(#upper)" d="M648 220H604A116 116 0 0 0 488 336V400A112 112 0 0 1 376 512H366"/>
+  </g>
+  <path fill="url(#overlap)" d="M366 432H376A192 192 0 0 1 531.95 512A192 192 0 0 1 376 592H366A80 80 0 0 1 366 432Z"/>
+</svg>
