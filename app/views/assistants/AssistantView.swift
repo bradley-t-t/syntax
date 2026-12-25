@@ -16,6 +16,9 @@ struct AssistantView: View {
                 messages(conversation)
                 ChatComposer(conversation: conversation, focusCount: panel.focusCount).padding(12)
             }
+            .sheet(item: Bindable(conversation).signIn) { provider in
+                SignInSheet(provider: provider) { conversation.retry() }
+            }
             .id(ObjectIdentifier(conversation))
         } else {
             ContentUnavailableView("No File Open", systemImage: "doc.text", description: Text("Open a file to ask about it."))

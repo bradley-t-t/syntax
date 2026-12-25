@@ -37,7 +37,9 @@ struct AssistantSettingsView: View {
                             ServiceLogo(provider: provider)
                             Text(provider.name)
                             Spacer()
-                            if service.connection(to: provider) != nil {
+                            if service.signedOut.contains(provider.id) {
+                                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).accessibilityLabel("Signed Out")
+                            } else if service.connection(to: provider) != nil {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("Connected")
                             }
                         }

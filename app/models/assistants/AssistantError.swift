@@ -6,7 +6,8 @@ enum AssistantError: LocalizedError {
     case unreachable(host: String)
     case missingProgram(String)
     case noModels
-    case missingKey(String)
+    /// The service knows no account or key of the user's, in its own words.
+    case signedOut(String)
 
     var errorDescription: String? {
         switch self {
@@ -15,7 +16,7 @@ enum AssistantError: LocalizedError {
         case .unreachable(let host): "Nothing answered at \(host). Check that it is running."
         case .missingProgram(let name): "The \(name) command was not found on this Mac."
         case .noModels: "The service answered, but it has no models to chat with."
-        case .missingKey(let name): "The API key for \(name) is missing. Add it again in Settings."
+        case .signedOut(let message): message
         }
     }
 }

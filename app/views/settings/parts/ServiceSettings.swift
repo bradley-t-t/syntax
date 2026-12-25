@@ -8,6 +8,7 @@ struct ServiceSettings: View {
     @State private var key = ""
     @State private var problem: String?
     @State private var isConnecting = false
+    @State private var isSigningIn = false
 
     private let service = AssistantConnectionService.shared
 
@@ -17,7 +18,11 @@ struct ServiceSettings: View {
             Section {
                 if let connection {
                     LabeledContent("Status") {
-                        Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        if isSignedOut {
+                            Label("Signed Out", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                        } else {
+                            Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        }
                     }
                     LabeledContent("Models", value: connection.models.count.formatted())
                     if provider.place == .local { LabeledContent("Address", value: connection.address) }
@@ -54,8 +59,12 @@ struct ServiceSettings: View {
             }
         }
         .formStyle(.grouped)
+        .sheet(isPresented: $isSigningIn) { SignInSheet(provider: provider) { problem = nil } }
+        .task { await service.refreshModels(of: provider) }
         .onAppear { address = provider.place == .local ? provider.address : "" }
     }
+
+    private var isSignedOut: Bool { service.signedOut.contains(provider.id) }
 
     private var asksForKey: Bool { provider.place == .cloud || provider.id == "custom" }
 
@@ -80,6 +89,7 @@ struct ServiceSettings: View {
     private func buttons(isConnected: Bool) -> some View {
         HStack {
             if isConnected {
+                if isSignedOut { Button("Sign In…") { isSigningIn = true }.buttonStyle(.borderedProminent) }
                 Button("Disconnect", role: .destructive, action: disconnect)
             } else {
                 Button("Connect", action: connect)
@@ -102,6 +112,8 @@ struct ServiceSettings: View {
                 let address = provider.place == .local ? address.trimmingCharacters(in: .whitespaces) : provider.address
                 try await service.connect(to: provider, address: address, key: trimmedKey)
                 key = ""
+            } catch AssistantError.signedOut where provider.place == .app {
+                isSigningIn = true
             } catch let error as URLError where [.cannotConnectToHost, .cannotFindHost].contains(error.code) {
                 problem = AssistantError.unreachable(host: error.failingURL?.host() ?? provider.name).localizedDescription
             } catch {

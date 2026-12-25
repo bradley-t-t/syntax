@@ -4,6 +4,7 @@ import SwiftUI
 struct AssistantSetup: View {
     @State private var ready: [AssistantProvider] = []
     @State private var problem: String?
+    @State private var signIn: AssistantProvider?
 
     var body: some View {
         VStack(spacing: 12) {
@@ -14,14 +15,14 @@ struct AssistantSetup: View {
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 8) {
                 ForEach(ready) { provider in
-                    Button { connect(provider) } label: { 
+                    Button { connect(provider) } label: {
                         HStack(spacing: 8) {
                             ServiceLogo(provider: provider)
                             Text("Use \(provider.name)")
                         }
                         .frame(maxWidth: .infinity)
                     }
-                        .help(provider.help)
+                    .help(provider.help)
                 }
                 Button { SettingsWindowController.shared.show(.assistant) } label: {
                     Text(ready.isEmpty ? "Choose a Service…" : "Choose Another Service…").frame(maxWidth: .infinity)
@@ -35,6 +36,7 @@ struct AssistantSetup: View {
         .multilineTextAlignment(.center)
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(item: $signIn) { SignInSheet(provider: $0) {} }
         .task { ready = await AssistantConnectionService.shared.ready() }
     }
 
@@ -42,6 +44,8 @@ struct AssistantSetup: View {
         Task {
             do {
                 try await AssistantConnectionService.shared.connect(to: provider, address: provider.address, key: "")
+            } catch AssistantError.signedOut where provider.place == .app {
+                signIn = provider
             } catch {
                 problem = error.localizedDescription
             }

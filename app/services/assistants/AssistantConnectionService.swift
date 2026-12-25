@@ -11,6 +11,9 @@ final class AssistantConnectionService {
         didSet { Self.save(connections, SettingsConstants.connectionsKey) }
     }
 
+    /// The services that turned the user away the last time they were asked.
+    private(set) var signedOut: Set<String> = []
+
     var model: AssistantModel? {
         didSet { Self.save(model, SettingsConstants.modelKey) }
     }
@@ -30,8 +33,15 @@ final class AssistantConnectionService {
         try AssistantKeychainService.store(key, for: provider.id)
         disconnectKeepingKey(provider)
         connections.append(AssistantConnection(id: provider.id, address: address, models: models))
+        signedOut.remove(provider.id)
         connections.sort { Self.rank($0) < Self.rank($1) }
-        if model == nil || model?.providerID == provider.id { model = models.first }
+        if model == nil || model?.providerID == provider.id && !models.contains(where: { $0.id == model?.id }) { model = models.first }
+    }
+
+    /// A program signs in through the browser. Anything else is given a new key.
+    func signIn(to provider: AssistantProvider, key: String) async throws {
+        if provider.place == .app { try await CommandAssistantService(provider: provider).signIn() }
+        try await connect(to: provider, address: connection(to: provider)?.address ?? provider.address, key: key)
     }
 
     func disconnect(from provider: AssistantProvider) throws {
@@ -44,13 +54,21 @@ final class AssistantConnectionService {
         connections.removeAll { $0.id == provider.id }
     }
 
-    /// Programs and servers on this Mac that would answer right away. Only their lists of models are asked for.
+    /// Programs and servers on this Mac that would answer right away, or once the user signs in. Only their lists of models are asked for.
     func ready() async -> [AssistantProvider] {
         let candidates = AssistantProviderConstants.providers.filter { $0.place != .cloud && !$0.address.isEmpty }
         return await withTaskGroup(of: String?.self) { group in
             for provider in candidates {
                 let service = Self.service(provider, address: provider.address, key: "")
-                group.addTask { (try? await service.models()) == nil ? nil : provider.id }
+                group.addTask {
+                    do {
+                        _ = try await service.models()
+                    } catch AssistantError.signedOut {
+                    } catch {
+                        return nil
+                    }
+                    return provider.id
+                }
             }
             var found: Set<String> = []
             for await id in group { if let id { found.insert(id) } }
@@ -61,12 +79,22 @@ final class AssistantConnectionService {
     /// Takes in models that a service added or dropped. One that does not answer keeps its list.
     func refreshModels() async {
         for connection in connections {
-            guard let provider = AssistantProviderConstants.provider(connection.id) else { continue }
-            let key = AssistantKeychainService.key(for: connection.id) ?? ""
-            guard let models = try? await Self.service(provider, address: connection.address, key: key).models(),
-                  let index = connections.firstIndex(where: { $0.id == connection.id && $0.address == connection.address }) else { continue }
-            if connections[index].models != models { connections[index].models = models }
+            if let provider = AssistantProviderConstants.provider(connection.id) { await refreshModels(of: provider) }
         }
+    }
+
+    /// Also notices when the user is no longer signed in to the service, or is again.
+    func refreshModels(of provider: AssistantProvider) async {
+        guard let connection = connection(to: provider) else { return }
+        let key = AssistantKeychainService.key(for: provider.id) ?? ""
+        do {
+            let models = try await Self.service(provider, address: connection.address, key: key).models()
+            signedOut.remove(provider.id)
+            guard let index = connections.firstIndex(where: { $0.id == connection.id && $0.address == connection.address }) else { return }
+            if connections[index].models != models { connections[index].models = models }
+        } catch AssistantError.signedOut {
+            signedOut.insert(provider.id)
+        } catch {}
     }
 
     func reply(to request: AssistantRequest, from model: AssistantModel) -> AsyncThrowingStream<AssistantEvent, any Error> {
@@ -75,7 +103,7 @@ final class AssistantConnectionService {
         }
         let key = AssistantKeychainService.key(for: provider.id) ?? ""
         if provider.place == .cloud, key.isEmpty {
-            return AsyncThrowingStream { $0.finish(throwing: AssistantError.missingKey(provider.name)) }
+            return AsyncThrowingStream { $0.finish(throwing: AssistantError.signedOut("The key for \(provider.name) is missing.")) }
         }
         return Self.service(provider, address: connection.address, key: key).reply(to: request, from: model)
     }
