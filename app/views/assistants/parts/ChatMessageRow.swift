@@ -47,6 +47,7 @@ struct ChatMessageRow: View {
             if !isWorking, message.waitingEdits.count > 1 {
                 Button("Apply All \(message.waitingEdits.count) Changes") { conversation.applyAll(in: message.id) }
             }
+            if let note = message.note { Text(note).font(.callout).foregroundStyle(.quiet).textSelection(.enabled) }
             if let problem = message.problem { note(problem) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

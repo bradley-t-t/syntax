@@ -1,4 +1,6 @@
 enum AssistantPromptConstants {
+    static let usualSpeedNote = "This reply ran at the usual speed. Fast is not available to your account now."
+
     static let rules = """
     You are the assistant in Syntax, a text editor for the Mac. The user has one file open and talks to you about it. \
     Its current text comes with every message and already holds every change the user has applied.

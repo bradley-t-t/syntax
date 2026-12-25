@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import OSLog
 
 /// The conversation about one open file. It lasts as long as the file is open.
 @MainActor
@@ -16,6 +17,7 @@ final class ChatConversation {
     @ObservationIgnored private weak var document: TextDocument?
     @ObservationIgnored private var replying: Task<Void, Never>?
 
+    private static let log = Logger(subsystem: "com.taylorurl.Syntax", category: "Assistant")
     /// Redrawing for every word of a fast reply would hold up typing.
     private static let pauseBetweenUpdates = Duration.milliseconds(60)
 
@@ -66,13 +68,19 @@ final class ChatConversation {
         messages = []
     }
 
+    /// Never holds what the user wrote or what the service answered.
+    private static func record(_ choices: ReplyChoices, of model: AssistantModel) {
+        let settings = (try? JSONEncoder().encode(choices)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        log.error("unsupported request: \(model.providerID, privacy: .public) \(model.name, privacy: .public) \(settings, privacy: .public)")
+    }
+
     private func startReply() {
         guard let document, let model = AssistantConnectionService.shared.model else { return }
         // A tab with a conversation is one to keep.
         document.editorWindow?.isPreview = false
         let request = AssistantRequest(
             rules: AssistantPromptConstants.rules, file: AssistantPromptUtility.describe(FileExcerpt(document: document, selection: selection)),
-            turns: turns
+            turns: turns, choices: AssistantConnectionService.shared.modelChoices
         )
         var reply = ChatMessage(isUser: false, text: "")
         let id = reply.id
@@ -85,6 +93,7 @@ final class ChatConversation {
                     switch event {
                     case .thinking: reply.isThinking = true
                     case .text(let text): reply.text += text
+                    case .note(let note): reply.note = note
                     case .cutShort(let reason): reply.problem = reason
                     }
                     guard shown.duration(to: .now) >= Self.pauseBetweenUpdates else { continue }
@@ -95,6 +104,7 @@ final class ChatConversation {
             } catch {
                 if !Task.isCancelled {
                     reply.problem = Self.explain(error)
+                    if case .unsupported? = error as? AssistantError { Self.record(request.choices, of: model) }
                     if case .signedOut? = error as? AssistantError {
                         reply.needsSignIn = true
                         askToSignIn()

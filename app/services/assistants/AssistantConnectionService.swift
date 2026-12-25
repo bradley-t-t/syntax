@@ -18,7 +18,19 @@ final class AssistantConnectionService {
         didSet { Self.save(model, SettingsConstants.modelKey) }
     }
 
+    /// By the id of a model, so each keeps its own.
+    private var choices: [AssistantModel.ID: ReplyChoices] {
+        didSet { Self.save(choices, SettingsConstants.choicesKey) }
+    }
+
+    /// What the user chose for the model in use.
+    var modelChoices: ReplyChoices {
+        get { model.flatMap { choices[$0.id]?.allowed(by: $0.options) } ?? ReplyChoices() }
+        set { if let model { choices[model.id] = newValue == ReplyChoices() ? nil : newValue } }
+    }
+
     private init() {
+        choices = Self.load(SettingsConstants.choicesKey) ?? [:]
         connections = Self.load(SettingsConstants.connectionsKey) ?? []
         model = Self.load(SettingsConstants.modelKey)
     }
@@ -36,6 +48,7 @@ final class AssistantConnectionService {
         signedOut.remove(provider.id)
         connections.sort { Self.rank($0) < Self.rank($1) }
         if model == nil || model?.providerID == provider.id && !models.contains(where: { $0.id == model?.id }) { model = models.first }
+        if let current = models.first(where: { $0.id == model?.id }) { model = current }
     }
 
     /// A program signs in through the browser. Anything else is given a new key.
@@ -92,6 +105,10 @@ final class AssistantConnectionService {
             signedOut.remove(provider.id)
             guard let index = connections.firstIndex(where: { $0.id == connection.id && $0.address == connection.address }) else { return }
             if connections[index].models != models { connections[index].models = models }
+            // A saved model may carry the short name that stands for it.
+            let current = models.first { $0.id == model?.id }
+                ?? models.first { $0.providerID == model?.providerID && $0.alias != nil && $0.alias == model?.name }
+            if let current, current != model { model = current }
         } catch AssistantError.signedOut {
             signedOut.insert(provider.id)
         } catch {}
