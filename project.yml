@@ -9,8 +9,8 @@ settings:
   base:
     ARCHS: arm64
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "1.4"
-    CURRENT_PROJECT_VERSION: "6"
+    MARKETING_VERSION: "1.4.1"
+    CURRENT_PROJECT_VERSION: "7"
 packages:
   Grammars:
     path: packages/grammars

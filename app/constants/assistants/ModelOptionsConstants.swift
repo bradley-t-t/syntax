@@ -33,6 +33,7 @@ enum ModelOptionsConstants {
             Rule("gemini-4", efforts: [.low, .medium, .high], speeds: [.fast, .flex]),
             Rule("gemini-3-flash", "gemini-3.1-flash-lite", efforts: [.minimal, .low, .medium, .high], speeds: [.fast, .flex]),
             Rule("gemini-3", efforts: [.low, .medium, .high], speeds: [.fast, .flex]),
+            Rule("gemini-2.5-flash-lite", efforts: [.none, .minimal, .low, .medium, .high]),
             Rule("gemini-2.5-flash", efforts: [.none, .low, .medium, .high]),
             Rule("gemini-2.5-pro", efforts: [.low, .medium, .high]),
         ],
