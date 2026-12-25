@@ -30,8 +30,6 @@ final class ChatConversation: Identifiable {
             guard !message.isUser else { return message }
             var reply = message
             reply.parts = ReplyPartUtility.parts(of: reply.text)
-            // The app quit before the reply came.
-            if reply.parts.isEmpty, reply.problem == nil { reply.problem = "Stopped." }
             return reply
         }
     }
@@ -42,7 +40,10 @@ final class ChatConversation: Identifiable {
     }
 
     private func save(isNews: Bool) {
-        ChatHistoryService.shared.save(messages, of: id, about: document, isNews: isNews)
+        var saved = messages
+        // A reply cut off by quitting comes back marked as stopped.
+        if isReplying, let last = saved.indices.last { saved[last].problem = saved[last].problem ?? "Stopped." }
+        ChatHistoryService.shared.save(saved, of: id, about: document, isNews: isNews)
         document?.invalidateRestorableState()
     }
 

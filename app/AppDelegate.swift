@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { !documents.hasWindowsToReopen }
 
     func applicationWillTerminate(_ notification: Notification) {
+        OpenChatService.saveAll()
         OpenWindows.forget()
         UpdateService.shared.finishQuitting()
     }

@@ -72,12 +72,16 @@ final class FileChats {
         document?.invalidateRestorableState()
     }
 
+    func save() {
+        for conversation in opened.values { conversation.save() }
+    }
+
     // MARK: Following the file
 
     /// Chats of a renamed file go along. After Save As the old file is still there, and keeps those that are not open.
     func fileDidMove(from oldURL: URL?) {
         guard let url = document?.chatFile else { return }
-        for conversation in opened.values { conversation.save() }
+        save()
         guard let oldURL, !FileManager.default.fileExists(atPath: oldURL.path) else { return }
         Task { await ChatHistoryService.shared.moveChats(from: oldURL, to: url) }
     }

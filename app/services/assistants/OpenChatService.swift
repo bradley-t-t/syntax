@@ -30,6 +30,10 @@ enum OpenChatService {
         for chat in ChatHistoryService.shared.chats { delete(chat.id) }
     }
 
+    static func saveAll() {
+        for document in documents { document.openChats?.save() }
+    }
+
     private static func show(_ id: ChatSummary.ID, in chats: FileChats) {
         Task { await chats.show(id) }
     }
