@@ -20,4 +20,6 @@ enum SettingsConstants {
     static let connectionsKey = "assistantConnections"
     /// Data, the model in use as JSON.
     static let modelKey = "assistantModel"
+    /// Data, what the user chose for each model's replies as JSON.
+    static let choicesKey = "assistantChoices"
 }

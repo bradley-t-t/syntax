@@ -19,6 +19,10 @@ struct CommandAssistantService: AssistantReplying {
             let text: String?
         }
 
+        struct Usage: Decodable {
+            let speed: String?
+        }
+
         struct Problem: Decodable {
             let message: String?
         }
@@ -27,6 +31,7 @@ struct CommandAssistantService: AssistantReplying {
         let event: Inner?
         let is_error: Bool?
         let result: String?
+        let usage: Usage?
         let item: Item?
         let message: Message?
         let error: Problem?
@@ -42,7 +47,10 @@ struct CommandAssistantService: AssistantReplying {
     }
 
     func models() async throws -> [AssistantModel] {
-        try await checkSignIn(program())
+        let program = try await program()
+        try await checkSignIn(program)
+        let list = CommandModelService(provider: provider, program: program, environment: Self.environment(for: program))
+        if let models = await list.models() { return models }
         let names = provider.kind == .claudeCode
             ? [("", "Claude Code"), ("opus", "Claude Opus"), ("sonnet", "Claude Sonnet"), ("haiku", "Claude Haiku"), ("fable", "Claude Fable")]
             : [("", "Codex")]
@@ -108,33 +116,66 @@ struct CommandAssistantService: AssistantReplying {
         return URL(filePath: path)
     }
 
-    @concurrent
     private static func askShell(for name: String) async -> String? {
-        let shell = Process()
-        let output = Pipe()
-        shell.executableURL = URL(filePath: "/bin/zsh")
-        shell.arguments = ["-lc", "command -v " + name]
-        shell.standardOutput = output
-        shell.standardError = FileHandle.nullDevice
-        shell.standardInput = FileHandle.nullDevice
-        guard (try? shell.run()) != nil else { return nil }
-        let data = (try? output.fileHandleForReading.readToEnd()) ?? Data()
-        shell.waitUntilExit()
-        let path = String(decoding: data, as: UTF8.self).split(separator: "\n").last.map(String.init)
+        let answer = await output(of: URL(filePath: "/bin/zsh"), ["-lc", "command -v " + name])
+        let path = answer.split(separator: "\n").last.map(String.init)
         return path.flatMap { FileManager.default.isExecutableFile(atPath: $0) ? $0 : nil }
     }
 
-    private func arguments(_ request: AssistantRequest, _ model: AssistantModel) -> [String] {
+    /// Empty when the program does not run.
+    @concurrent
+    private static func output(of program: URL, _ arguments: [String], environment: [String: String]? = nil) async -> String {
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = program
+        process.arguments = arguments
+        if let environment { process.environment = environment }
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return "" }
+        let data = (try? output.fileHandleForReading.readToEnd()) ?? Data()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    private func arguments(_ request: AssistantRequest, _ model: AssistantModel, _ program: URL) async -> [String] {
+        let choices = request.choices
         let choice = model.name.isEmpty ? [] : ["--model", model.name]
         switch provider.kind {
         case .codex:
-            return ["exec", "--json", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only"] + choice + ["-"]
+            return await ["exec", "--json", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only"] + choice + codexSettings(choices, program) + ["-"]
         default:
             return [
                 "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--no-session-persistence",
                 "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--system-prompt", request.rules,
-            ] + choice
+            ] + choice + Self.claudeSettings(choices, model)
         }
+    }
+
+    private static func claudeSettings(_ choices: ReplyChoices, _ model: AssistantModel) -> [String] {
+        var arguments: [String] = []
+        var settings: [String: Bool] = [:]
+        if choices.effort == ReplyEffort.none {
+            settings["alwaysThinkingEnabled"] = false
+        } else if let effort = choices.effort, model.options?.isSwitch == false {
+            arguments += ["--effort", effort.rawValue]
+        }
+        if choices.speed == .fast { settings["fastMode"] = true }
+        if !settings.isEmpty, let data = try? JSONEncoder().encode(settings) { arguments += ["--settings", String(decoding: data, as: UTF8.self)] }
+        return arguments
+    }
+
+    private func codexSettings(_ choices: ReplyChoices, _ program: URL) async -> [String] {
+        let settings = [
+            ("--effort", "model_reasoning_effort", choices.effort?.rawValue),
+            ("--service-tier", "service_tier", choices.speed == .fast ? "fast" : nil),
+            ("--verbosity", "model_verbosity", choices.length?.rawValue),
+        ].compactMap { flag, key, value in value.map { (flag: flag, key: key, value: $0) } }
+        guard !settings.isEmpty else { return [] }
+        // Newer versions have a flag for each, and older ones only the general one.
+        let help = await Self.output(of: program, ["exec", "--help"], environment: Self.environment(for: program))
+        return settings.flatMap { help.contains($0.flag) ? [$0.flag, $0.value] : ["-c", "\($0.key)=\"\($0.value)\""] }
     }
 
     func reply(to request: AssistantRequest, from model: AssistantModel) -> AsyncThrowingStream<AssistantEvent, any Error> {
@@ -175,7 +216,7 @@ struct CommandAssistantService: AssistantReplying {
         let process = Process()
         let (input, output, errors) = (Pipe(), Pipe(), Pipe())
         process.executableURL = program
-        process.arguments = arguments(request, model)
+        process.arguments = await arguments(request, model, program)
         process.currentDirectoryURL = folder
         process.environment = Self.environment(for: program)
         process.standardInput = input
@@ -203,6 +244,8 @@ struct CommandAssistantService: AssistantReplying {
                     hasText = true
                 } else if event.type == "result", event.is_error == true {
                     throw AssistantError.refused(event.result ?? "\(provider.name) reported an error.")
+                } else if event.type == "result", request.choices.speed == .fast, event.usage?.speed == "standard" {
+                    reply.yield(.note(AssistantPromptConstants.usualSpeedNote))
                 } else if event.type == "turn.failed" || event.type == "error" {
                     if case .text(let text) = event.message { throw AssistantError.refused(text) }
                     throw AssistantError.refused(event.error?.message ?? "\(provider.name) reported an error.")

@@ -8,4 +8,5 @@ struct AssistantRequest: Sendable {
     let rules: String
     let file: String
     let turns: [Turn]
+    let choices: ReplyChoices
 }

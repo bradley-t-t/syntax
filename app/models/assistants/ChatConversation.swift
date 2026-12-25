@@ -72,7 +72,7 @@ final class ChatConversation {
         document.editorWindow?.isPreview = false
         let request = AssistantRequest(
             rules: AssistantPromptConstants.rules, file: AssistantPromptUtility.describe(FileExcerpt(document: document, selection: selection)),
-            turns: turns
+            turns: turns, choices: AssistantConnectionService.shared.modelChoices
         )
         var reply = ChatMessage(isUser: false, text: "")
         let id = reply.id
@@ -85,6 +85,7 @@ final class ChatConversation {
                     switch event {
                     case .thinking: reply.isThinking = true
                     case .text(let text): reply.text += text
+                    case .note(let note): reply.note = note
                     case .cutShort(let reason): reply.problem = reason
                     }
                     guard shown.duration(to: .now) >= Self.pauseBetweenUpdates else { continue }

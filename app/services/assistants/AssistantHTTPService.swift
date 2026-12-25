@@ -19,9 +19,16 @@ enum AssistantHTTPService {
         return url
     }
 
-    static func get<Answer: Decodable>(_ url: URL, headers: [String: String], as type: Answer.Type) async throws -> Answer {
+    static func get<Answer: Decodable>(
+        _ url: URL, headers: [String: String], body: (any Encodable & Sendable)? = nil, as type: Answer.Type
+    ) async throws -> Answer {
         var request = URLRequest(url: url, timeoutInterval: listTimeout)
         request.allHTTPHeaderFields = headers
+        if let body {
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        }
         let (data, response) = try await session.data(for: request)
         try check(response, data)
         do {

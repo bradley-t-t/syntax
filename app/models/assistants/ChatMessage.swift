@@ -12,6 +12,7 @@ struct ChatMessage: Identifiable, Sendable {
     var edits: [Int: FileEdit.State] = [:]
     var isThinking = false
     var problem: String?
+    var note: String?
     /// True when signing in would solve the problem.
     var needsSignIn = false
 
