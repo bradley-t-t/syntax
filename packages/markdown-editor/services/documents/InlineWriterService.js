@@ -41,18 +41,24 @@ function parts(block) {
   while (end(all.at(-1))) all.pop();
   // No line starts or ends with a space.
   return all.filter((part, index) => {
-    const isBreak = other => other?.wrap || other?.node?.type === nodes.hard_break;
-    return !isPlainSpace(part) || part.wrap || !(isBreak(all[index - 1]) || isBreak(all[index + 1]));
+    const besides = [all[index - 1], all[index + 1]];
+    if (besides.some(other => other?.node?.type === nodes.hard_break)) return !part.wrap && !isPlainSpace(part);
+    return !isPlainSpace(part) || part.wrap || !besides.some(other => other?.wrap);
   });
 }
 
-/** Equal for two blocks that look the same. */
+const linkText = (list, mark) => list.filter(part => part.marks.some(other => other.eq(mark))).map(part => part.text).join('');
+const isAddress = (list, mark) => mark.type === marks.link && (isBare(mark, linkText(list, mark)) || mark.attrs.href === linkText(list, mark));
+
+/** The links that show their own address. */
+const addresses = list => list.flatMap(part => part.marks.filter(mark => isAddress(list, mark)).map(mark => linkText(list, mark)));
+
+/** Equal for two blocks that look the same. An address counts as plain text, as a file links it by itself. */
 function meaning(list) {
   const result = [];
-  const linkText = mark => list.filter(part => part.marks.some(other => other.eq(mark))).map(part => part.text).join('');
   for (const part of list) {
     const style = part.marks
-      .filter(mark => (mark.type === marks.link ? !isBare(mark, linkText(mark)) : !part.wrap))
+      .filter(mark => (mark.type === marks.link ? !isAddress(list, mark) : !part.wrap))
       .map(mark => (mark.type === marks.link ? `link ${mark.attrs.href} ${mark.attrs.title}` : mark.type.name));
     const key = JSON.stringify([style.sort(), part.code]);
     const text = part.wrap ? '\n' : part.text;
@@ -85,7 +91,8 @@ function writeNode(node, inCell) {
 
 /** Every way to write the same words, the plainest first. */
 const manners = [
-  {}, { swaps: true }, { escapes: true }, { escapes: true, swaps: true }, { escapes: true, guards: true }, { escapes: true, guards: true, swaps: true },
+  {}, { brackets: true }, { swaps: true }, { escapes: true }, { escapes: true, swaps: true }, { escapes: true, guards: true }, { escapes: true, guards: true, swaps: true },
+  { escapes: true, guards: true, brackets: true },
 ];
 
 const code = character => `&#${character.codePointAt(0)};`;
@@ -128,7 +135,7 @@ function guardMarkers(pieces) {
 /** An address takes in a backslash that follows it. */
 const endsInAddress = piece => /(:\/\/|www\.|@)\S*$/.test(piece?.text ?? '');
 
-function write(list, { escapes, swaps, guards }, place) {
+function write(list, { escapes, swaps, guards, brackets }, place) {
   const pieces = [];
   const isInCell = place !== 'block' && place !== 'item';
   let open = [];
@@ -162,7 +169,7 @@ function write(list, { escapes, swaps, guards }, place) {
     const fresh = part.marks.filter(mark => !open.some(entry => entry.mark.eq(mark))).sort((a, b) => reach(b) - reach(a));
     for (const mark of fresh) {
       const isLink = mark.type === marks.link;
-      const bare = isLink && isBare(mark, linkText(mark, index)) && isAlike(index, reach(mark));
+      const bare = isLink && !brackets && isBare(mark, linkText(mark, index)) && isAlike(index, reach(mark));
       open.push({ mark, bare });
       if (!isLink) pieces.push({ text: marker(mark), side: 1 });
       else if (!bare) add('[');
@@ -204,11 +211,13 @@ export function writeInline(block, place, environment) {
   const list = parts(block);
   if (!list.length) return '';
   const wanted = meaning(place === 'line' ? list.map(part => (part.wrap ? { ...part, wrap: false } : part)) : list);
+  const wantedAddresses = addresses(list);
   let fallback;
   for (const manner of manners) {
     const text = write(list, manner, place);
     const back = readBack(text, place, environment);
-    if (back && meaning(parts(back)) === wanted) return text;
+    const found = back && parts(back);
+    if (found && meaning(found) === wanted && wantedAddresses.every(address => addresses(found).includes(address))) return text;
     if (manner.escapes) fallback ??= text;
   }
   return fallback;
