@@ -1,3 +1,5 @@
+![Syntax logo](https://raw.githubusercontent.com/bradley-t-t/syntax/main/.github/logo.svg)
+
 # Syntax
 
 Syntax is a native text editor for the Mac. It opens code, config files and whole folders, shows Markdown as a formatted page you can edit as it looks, and has an assistant beside the file that answers questions and edits it, using the AI service you already have or a model on your own computer. It keeps itself up to date. Download it from [Releases](https://github.com/bradley-t-t/syntax/releases/latest).
