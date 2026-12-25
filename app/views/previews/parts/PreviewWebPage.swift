@@ -1,11 +1,17 @@
 import WebKit
 
-/// Its menus keep only what works on text already shown. The rest would change text, or load or download pages.
+/// Its menus keep only what works here. While the page is read, nothing in them changes text. None of it loads or downloads pages.
 final class PreviewWebPage: WKWebView {
     private static let keptItems: Set = [
         "WKMenuItemIdentifierCopy", "WKMenuItemIdentifierCopyLink", "WKMenuItemIdentifierCopyImage",
         "WKMenuItemIdentifierLookUp", "WKMenuItemIdentifierTranslate", "WKMenuItemIdentifierShareMenu",
         "WKMenuItemIdentifierSpeechMenu",
+    ]
+
+    private static let removedItems: Set = [
+        "WKMenuItemIdentifierReload", "WKMenuItemIdentifierGoBack", "WKMenuItemIdentifierGoForward", "WKMenuItemIdentifierOpenLink",
+        "WKMenuItemIdentifierOpenLinkInNewWindow", "WKMenuItemIdentifierDownloadLinkedFile", "WKMenuItemIdentifierDownloadImage",
+        "WKMenuItemIdentifierOpenImageInNewWindow", "WKMenuItemIdentifierOpenFrameInNewWindow", "WKMenuItemIdentifierInspectElement",
     ]
 
     private static let keptActions: Set = [
@@ -15,6 +21,23 @@ final class PreviewWebPage: WKWebView {
 
     /// Files dragged onto a page belong to the window, which opens them.
     override func registerForDraggedTypes(_ newTypes: [NSPasteboard.PasteboardType]) {}
+
+    var isEditingPage = false
+    var canUndoEdit: () -> Bool = { false }
+    var canRedoEdit: () -> Bool = { false }
+    var onCommand: ((PageCommand) -> Void)?
+    /// WebKit writes down each key it takes, which the page's own history already does.
+    private let unusedUndoManager = UndoManager()
+
+    override var undoManager: UndoManager? { isEditingPage ? unusedUndoManager : super.undoManager }
+
+    @objc func undo(_ sender: Any?) {
+        onCommand?(.undo)
+    }
+
+    @objc func redo(_ sender: Any?) {
+        onCommand?(.redo)
+    }
 
     /// Called after each click on the page and each Escape.
     var onDismiss: (() -> Void)?
@@ -31,12 +54,20 @@ final class PreviewWebPage: WKWebView {
 
     /// WebKit finds out later whether text can be changed, and says yes until then.
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(undo(_:)) || item.action == #selector(redo(_:)) {
+            guard isEditingPage else { return false }
+            return item.action == #selector(undo(_:)) ? canUndoEdit() : canRedoEdit()
+        }
+        if isEditingPage { return super.validateUserInterfaceItem(item) }
         guard let action = item.action, Self.keptActions.contains(action) else { return false }
         return super.validateUserInterfaceItem(item)
     }
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
-        menu.items = menu.items.filter { Self.keptItems.contains($0.identifier?.rawValue ?? "") }
+        menu.items = menu.items.filter { item in
+            let name = item.identifier?.rawValue ?? ""
+            return isEditingPage ? !Self.removedItems.contains(name) : Self.keptItems.contains(name)
+        }
     }
 }

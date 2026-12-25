@@ -7,7 +7,7 @@ enum PreviewPageService {
     static let world = WKContentWorld.world(name: "MarkdownPreview")
 
     /// Throws when the rule list cannot be built, so no page ever loads without it.
-    static func configuration(place: PreviewPlaceService) async throws -> WKWebViewConfiguration {
+    static func configuration(place: PreviewPlaceService, edits: PageEditService) async throws -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         configuration.websiteDataStore = .nonPersistent()
@@ -15,6 +15,7 @@ enum PreviewPageService {
         configuration.userContentController.add(try await networkBlockList())
         configuration.userContentController.add(PreviewLinkService(), contentWorld: world, name: PreviewLinkService.name)
         configuration.userContentController.add(place, contentWorld: world, name: PreviewPlaceService.name)
+        configuration.userContentController.add(edits, contentWorld: world, name: PageEditService.name)
         configuration.userContentController.addUserScript(
             WKUserScript(source: PreviewPageConstants.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world)
         )

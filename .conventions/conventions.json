@@ -1,10 +1,32 @@
 {
-  "src": ["app", "tool", "packages"],
-  "entry": ["app/SyntaxApp.swift", "app/AppDelegate.swift", "tool/main.swift"],
-  "acronyms": ["YAML", "TOML", "JSX", "TSX"],
-  "names": ["Trenton", "Trent", "Taylor"],
-  "keep": ["packages/grammars/vendor"],
+  "src": [
+    "app",
+    "tool",
+    "packages"
+  ],
+  "entry": [
+    "app/SyntaxApp.swift",
+    "app/AppDelegate.swift",
+    "tool/main.swift",
+    "packages/markdown-editor/MarkdownEditor.js"
+  ],
+  "acronyms": [
+    "YAML",
+    "TOML",
+    "JSX",
+    "TSX"
+  ],
+  "names": [
+    "Trenton",
+    "Trent",
+    "Taylor"
+  ],
+  "keep": [
+    "packages/grammars/vendor",
+    "resources/markdown-editor.js"
+  ],
   "keepWhy": {
-    "packages/grammars/vendor": "tree-sitter parsers copied from their own projects, each folder named for the module it builds"
+    "packages/grammars/vendor": "tree-sitter parsers copied from their own projects, each folder named for the module it builds",
+    "resources/markdown-editor.js": "built from packages/markdown-editor, and what the app ships"
   }
 }

@@ -41,6 +41,12 @@ enum DocumentTextService {
         document.editorWindow?.documentFormatDidChange()
     }
 
+    /// Takes in an edit that is already on show, and keeps its undo steps, in the document's page.
+    static func take(_ text: String, fromPageOf document: TextDocument) {
+        replaceText(of: document, with: document.lineEnding.applied(to: text))
+        document.updateChangeCount(.changeDone)
+    }
+
     /// Changes every line ending, as one undo step.
     static func convert(_ document: TextDocument, to newEnding: LineEnding) {
         guard newEnding != document.lineEnding else { return }

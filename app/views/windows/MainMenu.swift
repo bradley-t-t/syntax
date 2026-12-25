@@ -4,7 +4,7 @@ import AppKit
 enum MainMenu {
     static func make() -> NSMenu {
         let main = NSMenu()
-        for menu in [appMenu(), fileMenu(), editMenu(), viewMenu(), windowMenu(), helpMenu()] {
+        for menu in [appMenu(), fileMenu(), editMenu(), formatMenu(), viewMenu(), windowMenu(), helpMenu()] {
             add(menu, to: main)
         }
         return main
@@ -113,11 +113,48 @@ enum MainMenu {
         return menu
     }
 
+    /// Changes the look of a page being edited.
+    private static func formatMenu() -> NSMenu {
+        let menu = NSMenu(title: "Format")
+        format(.bold, "b", to: menu)
+        format(.italic, "i", to: menu)
+        format(.strike, "x", [.command, .shift], to: menu)
+        format(.code, "c", [.command, .control], to: menu)
+        format(.link, "k", to: menu)
+        format(.clearFormatting, "\\", to: menu)
+        menu.addItem(.separator())
+        for (level, command) in PageCommand.blocks.enumerated() { format(command, "\(level)", [.command, .option], to: menu) }
+        format(.quote, "'", [.command, .shift], to: menu)
+        format(.codeBlock, "c", [.command, .option], to: menu)
+        menu.addItem(.separator())
+        format(.bulletList, "8", [.command, .shift], to: menu)
+        format(.orderedList, "7", [.command, .shift], to: menu)
+        format(.taskList, "9", [.command, .shift], to: menu)
+        format(.indent, "]", to: menu)
+        format(.outdent, "[", to: menu)
+        menu.addItem(.separator())
+        let insert = NSMenu(title: "Insert")
+        for command in [.image, .table] + PageCommand.inserts { format(command, to: insert) }
+        add(insert, to: menu)
+        let table = NSMenu(title: "Table")
+        for group in [PageCommand.rows, PageCommand.columns, PageCommand.aligns, [.deleteTable]] {
+            if table.numberOfItems > 0 { table.addItem(.separator()) }
+            for command in group { format(command, to: table) }
+        }
+        add(table, to: menu)
+        return menu
+    }
+
+    private static func format(_ command: PageCommand, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, to menu: NSMenu) {
+        add(command.title, #selector(MarkdownPreviewViewController.formatPage(_:)), key, modifiers, to: menu).representedObject = command.rawValue
+    }
+
     private static func viewMenu() -> NSMenu {
         let menu = NSMenu(title: "View")
         add("Show Sidebar", #selector(MainSplitViewController.showOrHideSidebar(_:)), "s", [.command, .control], to: menu)
         add("Show Assistant", #selector(MainSplitViewController.showOrHideAssistant(_:)), "a", [.command, .control], to: menu)
         menu.addItem(.separator())
+        add("Edit Page", #selector(MainSplitViewController.togglePageEditing(_:)), "e", [.command, .shift], to: menu)
         add("Wrap Lines", #selector(EditorViewController.toggleWrapLines(_:)), to: menu)
         add("Bigger Text", #selector(EditorViewController.increaseTextSize(_:)), "+", to: menu)
         add("Smaller Text", #selector(EditorViewController.decreaseTextSize(_:)), "-", to: menu)

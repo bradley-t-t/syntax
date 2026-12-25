@@ -12,12 +12,21 @@ enum PreviewPageConstants {
         <head>
         <meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="\(contentPolicy)">
-        <style>
+        <style>\(style(theme: theme))</style>
+        </head>
+        <body><main></main></body>
+        </html>
+        """
+    }
+
+    static func style(theme: Theme) -> String {
+        """
         :root { color-scheme: light dark; \(variables(theme.light)) }
         @media (prefers-color-scheme: dark) { :root { \(variables(theme.dark)) } }
         @media (prefers-contrast: more) { :root { \(variables(ThemeConstants.lightHighContrast)) } }
         @media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { \(variables(ThemeConstants.darkHighContrast)) } }
-        \(style)
+        \(readingStyle)
+        \(PageEditorConstants.style)
         @media print {
           :root { color-scheme: light; \(variables(theme.light)) }
           main { padding: 0; }
@@ -28,10 +37,6 @@ enum PreviewPageConstants {
           main > .together:first-child > :first-child { margin-top: 0; }
           .together.leads { padding-bottom: 100px; margin-bottom: -100px; }
         }
-        </style>
-        </head>
-        <body><main></main></body>
-        </html>
         """
     }
 
@@ -44,7 +49,7 @@ enum PreviewPageConstants {
         .joined(separator: " ")
     }
 
-    private static let style = """
+    private static let readingStyle = """
     html { background: var(--background); -webkit-text-size-adjust: none; }
     body { margin: 0; color: var(--text); font: 15px/1.6 -apple-system, sans-serif; overflow-wrap: break-word; }
     main { --line: color-mix(in srgb, var(--text) 16%, var(--background));
@@ -100,6 +105,12 @@ enum PreviewPageConstants {
     th { font-weight: 600; border-bottom-color: var(--quiet); }
     th:not([align]) { text-align: left; }
 
+    sup { font-size: .72em; line-height: 0; }
+    .footnotes, .reference { font-variant-numeric: tabular-nums; }
+    .reference { color: var(--link); }
+    .footnotes { margin-top: 2.4em; padding-top: 1.2em; border-top: 1px solid var(--line); font-size: 14px; }
+    .footnote-backref { text-decoration: none; }
+
     hr { height: 1px; margin: 2em 0; border: 0; background: var(--line); }
     img { max-width: 100%; height: auto; vertical-align: middle; }
     .picture-box { display: inline-block; vertical-align: middle; box-sizing: border-box; min-width: 48px; min-height: 24px; padding: 3px 9px; border-radius: 6px;
@@ -112,10 +123,13 @@ enum PreviewPageConstants {
     const imageScheme = '\(LocalImageService.scheme)';
     const links = webkit.messageHandlers.\(PreviewLinkService.name);
     const place = webkit.messageHandlers.\(PreviewPlaceService.name);
+    const edits = webkit.messageHandlers.\(PageEditService.name);
 
     """ + #"""
     const main = document.querySelector('main');
     let blocks = [];
+    // Set while the page is edited.
+    let editor;
 
     // Pictures that did not load, by address.
     const missing = new Set();
@@ -152,6 +166,8 @@ enum PreviewPageConstants {
       const link = event.target.closest('a[href]');
       if (!link) return;
       event.preventDefault();
+      // A click in a page being edited is for the cursor.
+      if (editor && !event.metaKey) return;
       const url = URL.parse(link.href);
       if (url?.hash && url.pathname === location.pathname && url.protocol === location.protocol) {
         scrollToHeading(decodeURIComponent(url.hash.slice(1)));
@@ -191,6 +207,7 @@ enum PreviewPageConstants {
     let placeBeforePrint = 0;
 
     function joinHeadings() {
+      if (editor) return;
       separateHeadings();
       placeBeforePrint = scrollY;
       const headings = 'h1, h2, h3, h4, h5, h6';
@@ -217,6 +234,8 @@ enum PreviewPageConstants {
 
     addEventListener('beforeprint', joinHeadings);
     addEventListener('afterprint', separateHeadings);
+
+    const blocksNow = () => editor?.blocks ?? blocks;
 
     function show(html) {
       separateHeadings();
@@ -255,7 +274,34 @@ enum PreviewPageConstants {
       }
     }
 
+    function startEditing(text, settingsLines) {
+      const line = lineAtTop();
+      separateHeadings();
+      main.replaceChildren();
+      blocks = [];
+      document.documentElement.classList.add('editing');
+      editor = MarkdownEditor.open(main, text, settingsLines, {
+        placeImage, onChange: text => edits.postMessage(text), onState: state => edits.postMessage(state),
+      });
+      scrollToLine(line);
+      editor.focus(line);
+    }
+
+    function stopEditing(html) {
+      const line = lineAtTop();
+      editor.close();
+      editor = null;
+      document.documentElement.classList.remove('editing');
+      show(html);
+      scrollToLine(line);
+    }
+
+    function setStyle(style) {
+      document.querySelector('style').textContent = style;
+    }
+
     function scrollToLine(line) {
+      const blocks = blocksNow();
       let low = 0, high = blocks.length;
       while (low < high) {
         const middle = (low + high) >> 1;
@@ -277,7 +323,7 @@ enum PreviewPageConstants {
     function lineAtTop() {
       if (scrollY <= 0) return 1;
       let block, box;
-      for (const next of blocks) {
+      for (const next of blocksNow()) {
         const nextBox = next.element.getBoundingClientRect();
         if (nextBox.top > 17) break;
         [block, box] = [next, nextBox];
@@ -290,6 +336,8 @@ enum PreviewPageConstants {
     document.addEventListener('scrollend', () => place.postMessage(lineAtTop()));
 
     function scrollToHeading(name) {
+      const note = document.getElementById(name);
+      if (note) return note.scrollIntoView({ block: 'center' });
       const seen = {};
       for (const heading of main.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
         let slug = heading.textContent.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
@@ -299,6 +347,7 @@ enum PreviewPageConstants {
       }
     }
 
-    Object.assign(globalThis, { show, scrollToLine, showFindMark, beginClearingFindMark, endClearingFindMark });
+    Object.defineProperty(globalThis, 'editor', { get: () => editor });
+    Object.assign(globalThis, { startEditing, stopEditing, setStyle, show, scrollToLine, showFindMark, beginClearingFindMark, endClearingFindMark });
     """#
 }

@@ -11,6 +11,7 @@ A native text editor for the Mac, written in Swift with AppKit. Bundle id `com.t
 - A theme is an entry in `app/constants/themes/ThemeListConstants.swift`. Its text colors need a contrast of 4.5 on the background, the current line and the selection.
 - `tool/` is the `syntax` command, copied to `Contents/Helpers/syntax`. Its target is `SyntaxTool`, because `syntax` and `Syntax` are one name to the disk.
 - `packages/grammars/` is a local Swift package. Only the app target uses it. `Sources/` and the module folders in it keep their capitals, because Swift finds them by those names.
+- `packages/markdown-editor/` is the editor of a Markdown page, in JavaScript on ProseMirror. A block nobody edits keeps its text in the file to the letter; keep it so. After changing it, run `npm ci` and `npm run build` there, and commit `resources/markdown-editor.js`, which is what ships.
 - `resources/` holds what is bundled and is not code: `Info.plist`, the entitlements, the icon. `resources/queries/<language>/` is copied with its folders.
 
 ## Rules
@@ -20,7 +21,7 @@ A native text editor for the Mac, written in Swift with AppKit. Bundle id `com.t
 - Store an API key only in the keychain, through `AssistantKeychainService`. Never write one to the defaults or a log.
 - Copy no code from a GPL project: the app is under the MIT license.
 - Add the license of each new package or vendored grammar to `resources/Licenses.txt`, which ships in the app.
-- The version badges in `README.md` read `project.yml` and `packages/grammars/Package.swift`. After renaming a key either badge reads, change its address in `README.md`.
+- The version badges in `README.md` read `project.yml`, `packages/grammars/Package.swift` and `packages/markdown-editor/package.json`. After renaming a key a badge reads, change its address in `README.md`.
 
 ## Build
 

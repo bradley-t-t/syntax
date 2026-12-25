@@ -49,6 +49,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             placeWindow(window)
         }
         window.toolbar = makeToolbar()
+        content.onPageChange = { [weak self] in self?.updateEditItem() }
         applyFolder()
         NotificationCenter.default.addObserver(self, selector: #selector(themeDidChange), name: ThemeService.didChange, object: nil)
     }
@@ -293,17 +294,41 @@ extension EditorWindowController: NSToolbarDelegate {
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, .inspectorTrackingSeparator, .flexibleSpace, .toggleInspector]
+        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.editItem, .inspectorTrackingSeparator, .flexibleSpace, .toggleInspector]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         toolbarDefaultItemIdentifiers(toolbar)
     }
 
-    /// AppKit makes the system's own items, but leaves the toolbar empty when this is missing.
+    private static let editItem = NSToolbarItem.Identifier("editPage")
+
+    private func updateEditItem() {
+        guard let item = window?.toolbar?.items.first(where: { $0.itemIdentifier == Self.editItem }) else { return }
+        setUp(item)
+    }
+
+    private func setUp(_ item: NSToolbarItem) {
+        let isEditing = content.isEditingPage
+        item.isHidden = isEditing == nil
+        item.title = isEditing == true ? "Done" : "Edit"
+        item.toolTip = isEditing == true ? "Stop Editing Page" : "Edit Page"
+        item.style = isEditing == true ? .prominent : .plain
+    }
+
+    /// AppKit makes the system's own items.
     func toolbar(
         _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool
-    ) -> NSToolbarItem? { nil }
+    ) -> NSToolbarItem? {
+        guard identifier == Self.editItem else { return nil }
+        let item = NSToolbarItem(itemIdentifier: identifier)
+        item.label = "Edit Page"
+        item.isBordered = true
+        item.target = content
+        item.action = #selector(MainSplitViewController.togglePageEditing(_:))
+        setUp(item)
+        return item
+    }
 }
 
 extension EditorWindowController: NSMenuItemValidation {

@@ -30,6 +30,14 @@ struct EditCard: View {
         .opacity(isDiscarded ? 0.6 : 1)
     }
 
+    /// The system's own green and red are too pale for text on a light background.
+    private static let addedColor = color(light: NSColor(srgbRed: 0.05, green: 0.42, blue: 0.16, alpha: 1), dark: .systemGreen)
+    private static let removedColor = color(light: NSColor(srgbRed: 0.72, green: 0.11, blue: 0.09, alpha: 1), dark: .systemRed)
+
+    private static func color(light: NSColor, dark: NSColor) -> Color {
+        Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light })
+    }
+
     private var isDiscarded: Bool {
         if case .discarded = state { true } else { false }
     }
@@ -39,8 +47,8 @@ struct EditCard: View {
             Label("Change", systemImage: "pencil.line").font(.callout.weight(.medium))
             Spacer()
             if isComplete {
-                Text("+\(lines.count { $0.kind == .added })").foregroundStyle(.green)
-                Text("−\(lines.count { $0.kind == .removed })").foregroundStyle(.red)
+                Text("+\(lines.count { $0.kind == .added })").foregroundStyle(Self.addedColor)
+                Text("−\(lines.count { $0.kind == .removed })").foregroundStyle(Self.removedColor)
             } else {
                 ProgressView().controlSize(.mini)
             }
@@ -97,7 +105,7 @@ struct EditCard: View {
             .controlSize(.small)
         case .applied:
             HStack {
-                Label("Applied", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Label("Applied", systemImage: "checkmark.circle.fill").foregroundStyle(Self.addedColor)
                 Spacer()
                 Button("Undo", action: undo).controlSize(.small)
             }
