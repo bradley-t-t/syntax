@@ -8,8 +8,23 @@ struct ChatSummary: Codable, Hashable, Identifiable, Sendable {
     var file: String?
     var fileName: String
     var updated: Date
+    /// True once the user has typed the title.
+    var isNamedByUser: Bool?
+    /// How many questions the chat had when a model last named it.
+    var namedAfter: Int?
 
     private static let titleLimit = 60
+    private static let questionsBetweenNames = 3
+
+    /// Version 1.5 did not mark a typed title, so one that is neither the first question nor from a model counts as typed.
+    func isNamedAutomatically(firstQuestion: String) -> Bool {
+        isNamedByUser != true && (namedAfter != nil || title == Self.title(from: firstQuestion))
+    }
+
+    /// A chat is named after its first reply, and looked at again as it goes on, because its subject may change.
+    func isDueForName(firstQuestion: String, questionCount: Int) -> Bool {
+        isNamedAutomatically(firstQuestion: firstQuestion) && namedAfter.map { questionCount - $0 >= Self.questionsBetweenNames } ?? true
+    }
 
     /// What `file` holds for a file. macOS spells some folders in two ways, such as /tmp and /private/tmp.
     static func path(of url: URL) -> String {
