@@ -4,7 +4,10 @@ struct AssistantSettingsView: View {
     @AppStorage(SettingsConstants.appliesEditsKey) private var appliesEdits = false
     @State private var selected: String? = AssistantConnectionService.shared.connections.first?.id ?? AssistantProviderConstants.providers.first?.id
 
+    @State private var isDeletingChats = false
+
     private let service = AssistantConnectionService.shared
+    private let history = ChatHistoryService.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -16,16 +19,26 @@ struct AssistantSettingsView: View {
                 }
             }
             Divider()
-            Picker("Changes to the file", selection: $appliesEdits) {
-                Text("Wait for Apply").tag(false)
-                Text("Apply Right Away").tag(true)
+            HStack {
+                Picker("Changes to the file", selection: $appliesEdits) {
+                    Text("Wait for Apply").tag(false)
+                    Text("Apply Right Away").tag(true)
+                }
+                .fixedSize()
+                Spacer()
+                Button("Delete All Chats…") { isDeletingChats = true }
+                    .disabled(history.chats.isEmpty)
             }
-            .fixedSize()
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(width: 680, height: 540)
+        .task { await history.load() }
+        .confirmationDialog("Delete every saved chat?", isPresented: $isDeletingChats) {
+            Button("Delete All", role: .destructive) { Task { await OpenChatService.deleteAll() } }
+        } message: {
+            Text("You can’t undo this. Changes they made to your files stay.")
+        }
     }
 
     private var list: some View {

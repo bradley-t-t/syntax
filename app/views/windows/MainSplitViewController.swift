@@ -104,7 +104,7 @@ final class MainSplitViewController: NSSplitViewController {
         }
         status.position = CursorPosition(line: 1, column: 1)
         navigator.model.cursorLine = 1
-        if assistant.conversation !== document?.conversation { assistant.conversation = document?.conversation }
+        if assistant.chats !== document?.chats { assistant.chats = document?.chats }
         updateFormat()
         navigator.showOutline(of: document)
         pane.show(page ?? editor, hasStatusBar: editor != nil)
@@ -392,7 +392,7 @@ extension MainSplitViewController: EditorViewControllerDelegate {
         if navigator.model.cursorLine != first { navigator.model.cursorLine = first }
         // A selection of whole lines ends at the start of the next one, which is not part of it.
         let lines = selected.length > 0 ? first...max(first, index.line(at: selected.upperBound - 1)) : nil
-        if let conversation = assistant.conversation, conversation.selection != lines { conversation.selection = lines }
+        if let conversation = assistant.chats?.current, conversation.selection != lines { conversation.selection = lines }
     }
 }
 

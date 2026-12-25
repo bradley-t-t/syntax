@@ -96,10 +96,9 @@ final class UpdateService {
               CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput) >= UpdateConstants.idleTime else { return false }
         let documents = NSDocumentController.shared.documents
         guard !documents.contains(where: { $0.isDocumentEdited || $0.hasUnautosavedChanges }) else { return false }
-        let conversations = documents.compactMap { ($0 as? TextDocument)?.conversation }
-        guard !conversations.contains(where: \.isReplying) else { return false }
-        let hasWords = conversations.contains { !$0.messages.isEmpty || !$0.draft.isEmpty }
-        return !hasWords || Date.now.timeIntervalSince(readySince) >= UpdateConstants.patience
+        let chats = documents.compactMap { ($0 as? TextDocument)?.openChats }
+        guard !chats.contains(where: \.isReplying) else { return false }
+        return !chats.contains(where: \.hasDraft) || Date.now.timeIntervalSince(readySince) >= UpdateConstants.patience
     }
 
     private func discard() {

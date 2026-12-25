@@ -9,6 +9,7 @@ final class TextDocument: ConcurrentDocument {
     private nonisolated(unsafe) var writtenBOM = false
 
     private static let languageKey = "language"
+    private static let chatKey = "chat"
 
     nonisolated let writer = DocumentWriteService()
     let disk = DocumentDiskService()
@@ -17,7 +18,18 @@ final class TextDocument: ConcurrentDocument {
     private let autosaving = DocumentAutosaveService()
     let sheets = DocumentSheetService()
 
-    private(set) lazy var conversation = ChatConversation(document: self)
+    /// Nil until the assistant has shown this document.
+    private(set) var openChats: FileChats?
+
+    var chats: FileChats {
+        if let openChats { return openChats }
+        let chats = FileChats(document: self)
+        openChats = chats
+        return chats
+    }
+
+    /// The file its chats are kept under. An old version of a file has none.
+    var chatFile: URL? { isInViewingMode ? nil : fileURL ?? disk.deletedFile?.url }
 
     private var isRestoringWindow = false
     /// Colors for printing, with the text they were worked out for.
@@ -279,6 +291,7 @@ final class TextDocument: ConcurrentDocument {
     }
 
     private func fileDidMove(from oldURL: URL?) {
+        openChats?.fileDidMove(from: oldURL)
         disk.watchFile(of: self)
         // The file may have changed between being read and being watched.
         checkForDiskChange(reading: true)
@@ -291,7 +304,7 @@ final class TextDocument: ConcurrentDocument {
         disk.stopWatching()
         replacedFile.stopWatching()
         autosaving.stop()
-        conversation.stop()
+        openChats?.stop()
         super.close()
     }
 
@@ -414,12 +427,15 @@ final class TextDocument: ConcurrentDocument {
     override func encodeRestorableState(with coder: NSCoder) {
         super.encodeRestorableState(with: coder)
         if languageIsChosen { coder.encode(language.rawValue as NSString, forKey: Self.languageKey) }
+        if let chat = openChats?.current, !chat.messages.isEmpty { coder.encode(chat.id.uuidString as NSString, forKey: Self.chatKey) }
     }
 
     override func restoreState(with coder: NSCoder) {
         super.restoreState(with: coder)
         let name = coder.decodeObject(of: NSString.self, forKey: Self.languageKey) as String?
         if let language = name.flatMap(LanguageID.init) { choose(language: language) }
+        let chat = (coder.decodeObject(of: NSString.self, forKey: Self.chatKey) as String?).flatMap(UUID.init)
+        if let chat, OpenChatService.document(holding: chat) == nil { Task { await chats.show(chat) } }
     }
 
     // MARK: Printing
