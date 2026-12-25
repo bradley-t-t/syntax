@@ -31,9 +31,8 @@ struct ModelPicker: View {
         let effort = choices.effort.flatMap { effort in
             service.model?.options.map { $0.isSwitch || effort == .none ? "Thinking " + $0.title(of: effort) : effort.title }
         }
-        let length = choices.length.map { "\($0.title) Replies" }
         let temperature = choices.temperature.map { "Temperature " + $0.formatted(.number.precision(.fractionLength(1))) }
-        let parts = [effort, choices.speed?.title, length, temperature].compactMap(\.self)
+        let parts = [effort, choices.speed?.title, choices.length?.title, temperature].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
