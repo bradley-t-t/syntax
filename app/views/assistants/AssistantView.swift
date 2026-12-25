@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The right panel: a conversation about the open file.
+/// The right panel: the chats about the open file.
 struct AssistantView: View {
     let panel: AssistantPanel
 
@@ -9,34 +9,21 @@ struct AssistantView: View {
     var body: some View {
         if service.connections.isEmpty {
             AssistantSetup()
-        } else if let conversation = panel.conversation {
+        } else if let chats = panel.chats {
+            let conversation = chats.current
             VStack(spacing: 0) {
-                header(conversation)
+                ChatHeader(chats: chats)
                 Divider()
-                messages(conversation)
+                messages(conversation).id(conversation.id)
                 ChatComposer(conversation: conversation, focusCount: panel.focusCount).padding(12)
             }
             .sheet(item: Bindable(conversation).signIn) { provider in
                 SignInSheet(provider: provider) { conversation.retry() }
             }
-            .id(ObjectIdentifier(conversation))
+            .id(ObjectIdentifier(chats))
         } else {
             ContentUnavailableView("No File Open", systemImage: "doc.text", description: Text("Open a file to ask about it."))
         }
-    }
-
-    private func header(_ conversation: ChatConversation) -> some View {
-        HStack {
-            Text("Assistant").font(.headline)
-            Spacer()
-            Button("New Chat", systemImage: "square.and.pencil") { conversation.clear() }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .help("New Chat")
-                .disabled(conversation.messages.isEmpty)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
     }
 
     private func messages(_ conversation: ChatConversation) -> some View {

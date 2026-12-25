@@ -40,6 +40,12 @@ final class SyntaxDocumentController: NSDocumentController, FileOpening {
         open(url, placement: .automatic) { $0.moveCursor(to: position) }
     }
 
+    func openFile(at url: URL, showing chat: ChatSummary.ID) {
+        open(url, placement: .automatic) { window in
+            Task { await window.textDocument?.chats.show(chat) }
+        }
+    }
+
     func openFileInNewWindow(at url: URL) {
         open(url, placement: .newWindow(folder: frontWindow?.folder))
     }

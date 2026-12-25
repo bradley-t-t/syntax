@@ -3,7 +3,7 @@ struct FileEdit: Hashable, Sendable {
     var search: [String]
     var replacement: [String]
 
-    enum State: Sendable {
+    enum State: Codable, Sendable {
         case waiting, applied(AppliedEdit), discarded, failed(String)
     }
 
@@ -13,7 +13,7 @@ struct FileEdit: Hashable, Sendable {
 }
 
 /// What an edit did, kept so that it can be undone. `new` is never empty unless the whole file is.
-struct AppliedEdit: Sendable {
+struct AppliedEdit: Codable, Sendable {
     let old: String
     let new: String
     /// In UTF-16 units.

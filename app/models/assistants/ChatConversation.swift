@@ -2,11 +2,12 @@ import AppKit
 import Observation
 import OSLog
 
-/// The conversation about one open file. It lasts as long as the file is open.
+/// One chat about an open file. It is saved with each message and each change to it.
 @MainActor
 @Observable
-final class ChatConversation {
-    private(set) var messages: [ChatMessage] = []
+final class ChatConversation: Identifiable {
+    let id: UUID
+    private(set) var messages: [ChatMessage]
     private(set) var isReplying = false
     var draft = ""
     /// The lines selected in the editor, which the next message is about.
@@ -21,8 +22,28 @@ final class ChatConversation {
     /// Redrawing for every word of a fast reply would hold up typing.
     private static let pauseBetweenUpdates = Duration.milliseconds(60)
 
-    init(document: TextDocument) {
+    /// With an id and messages, goes on with a saved chat.
+    init(document: TextDocument, id: UUID = UUID(), messages: [ChatMessage] = []) {
         self.document = document
+        self.id = id
+        self.messages = messages.map { message in
+            guard !message.isUser else { return message }
+            var reply = message
+            reply.parts = ReplyPartUtility.parts(of: reply.text)
+            // The app quit before the reply came.
+            if reply.parts.isEmpty, reply.problem == nil { reply.problem = "Stopped." }
+            return reply
+        }
+    }
+
+    /// Saves the chat under the document's present file, without counting as news.
+    func save() {
+        save(isNews: false)
+    }
+
+    private func save(isNews: Bool) {
+        ChatHistoryService.shared.save(messages, of: id, about: document, isNews: isNews)
+        document?.invalidateRestorableState()
     }
 
     var fileName: String { document?.displayName ?? "" }
@@ -63,11 +84,6 @@ final class ChatConversation {
         replying?.cancel()
     }
 
-    func clear() {
-        stop()
-        messages = []
-    }
-
     /// Never holds what the user wrote or what the service answered.
     private static func record(_ choices: ReplyChoices, of model: AssistantModel) {
         let settings = (try? JSONEncoder().encode(choices)).map { String(decoding: $0, as: UTF8.self) } ?? ""
@@ -86,6 +102,7 @@ final class ChatConversation {
         let id = reply.id
         messages.append(reply)
         isReplying = true
+        save(isNews: true)
         replying = Task {
             var shown = ContinuousClock.now
             do {
@@ -120,12 +137,12 @@ final class ChatConversation {
             }
             show(reply)
             isReplying = false
+            save(isNews: true)
             // A reply that was cut short may hold only half of what belongs together.
             if reply.problem == nil, UserDefaults.standard.bool(forKey: SettingsConstants.appliesEditsKey) { applyAll(in: id) }
         }
     }
 
-    /// The conversation may have been cleared meanwhile.
     private func show(_ reply: ChatMessage) {
         guard let index = messages.firstIndex(where: { $0.id == reply.id }) else { return }
         messages[index] = reply
@@ -165,6 +182,7 @@ final class ChatConversation {
         case .failure(.repeated):
             messages[index].edits[part] = .failed("These lines are in the file more than once.")
         }
+        save()
     }
 
     func applyAll(in id: ChatMessage.ID) {
@@ -175,11 +193,13 @@ final class ChatConversation {
     func discard(_ part: Int, in id: ChatMessage.ID) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         messages[index].edits[part] = .discarded
+        save()
     }
 
     func undo(_ part: Int, in id: ChatMessage.ID) {
         guard let document, let index = messages.firstIndex(where: { $0.id == id }),
               case .applied(let applied) = messages[index].state(ofPart: part) else { return }
+        defer { save() }
         guard let location = FileEditUtility.location(of: applied, in: document.textStorage.string) else {
             messages[index].edits[part] = .failed("These lines have changed since, so they were left as they are.")
             return

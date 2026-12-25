@@ -5,7 +5,7 @@ import Observation
 @Observable
 final class AssistantPanel {
     /// Nil while no file is open.
-    var conversation: ChatConversation?
+    var chats: FileChats?
     /// Raised to put the keyboard in the message field.
     var focusCount = 0
 }
