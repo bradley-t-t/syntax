@@ -184,10 +184,10 @@ struct CommandAssistantService: AssistantReplying {
                 do {
                     try await run(request, model, reply)
                     reply.finish()
-                } catch AssistantError.refused(let message) {
+                } catch let error as AssistantError {
                     // Each program words this in its own way, so it is asked. A sign-in that ran out still counts as one there.
                     let isSignedOut = await isSignedOut
-                    reply.finish(throwing: isSignedOut || message.contains("/login") ? signedOut : AssistantError.refused(message))
+                    reply.finish(throwing: isSignedOut || error.localizedDescription.contains("/login") ? signedOut : error)
                 } catch {
                     reply.finish(throwing: error)
                 }
@@ -255,7 +255,7 @@ struct CommandAssistantService: AssistantReplying {
             let note = await complaint
             if !hasText, !Task.isCancelled {
                 let last = note.split(separator: "\n").last.map(String.init)
-                throw AssistantError.refused(last ?? "\(provider.name) ended without an answer. Open it in Terminal and check that it is signed in.")
+                throw AssistantError.unsupported(last ?? "\(provider.name) ended without an answer. Open it in Terminal and check that it is signed in.")
             }
         } onCancel: {
             process.terminate()

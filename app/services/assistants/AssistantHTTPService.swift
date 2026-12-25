@@ -5,6 +5,7 @@ enum AssistantHTTPService {
     /// A local model can take minutes to read a long file before its first word.
     private static let replyTimeout: TimeInterval = 600
     private static let listTimeout: TimeInterval = 15
+    private static let unsupportedStatuses: Set = [400, 404, 405, 422]
 
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -69,7 +70,8 @@ enum AssistantHTTPService {
         let problem = problem(in: data) ?? "\(host) answered with error \(status)."
         // Some services answer a bad key as a bad request.
         let isAboutKey = status == 401 || status == 400 && problem.localizedCaseInsensitiveContains("api key")
-        throw isAboutKey ? AssistantError.signedOut(problem) : AssistantError.refused(problem)
+        if isAboutKey { throw AssistantError.signedOut(problem) }
+        throw unsupportedStatuses.contains(status) ? AssistantError.unsupported(problem) : AssistantError.refused(problem)
     }
 
     /// Each service words its errors in a shape of its own.
