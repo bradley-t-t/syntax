@@ -94,7 +94,19 @@ final class ChatHistoryService {
     func rename(_ id: ChatSummary.ID, to title: String) {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
-        change(id) { $0.title = title }
+        change(id) {
+            $0.title = title
+            $0.isNamedByUser = true
+        }
+    }
+
+    /// Takes a name from a model, unless the user has typed one while the model was thinking.
+    func setName(_ name: String, of id: ChatSummary.ID, firstQuestion: String, questionCount: Int) {
+        change(id) {
+            guard $0.isNamedAutomatically(firstQuestion: firstQuestion) else { return }
+            $0.title = name
+            $0.namedAfter = questionCount
+        }
     }
 
     func moveChats(from oldURL: URL, to url: URL) async {

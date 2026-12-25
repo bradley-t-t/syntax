@@ -140,7 +140,10 @@ final class ChatConversation: Identifiable {
             isReplying = false
             save(isNews: true)
             // A reply that was cut short may hold only half of what belongs together.
-            if reply.problem == nil, UserDefaults.standard.bool(forKey: SettingsConstants.appliesEditsKey) { applyAll(in: id) }
+            guard reply.problem == nil else { return }
+            if UserDefaults.standard.bool(forKey: SettingsConstants.appliesEditsKey) { applyAll(in: id) }
+            // Apart from the reply, so closing the file does not stop it.
+            Task { await ChatNamingService.nameIfDue(self.id, messages: messages, by: model) }
         }
     }
 
