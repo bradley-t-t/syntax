@@ -20,6 +20,7 @@ struct PageFormatBar: View {
         ViewThatFits(in: .horizontal) {
             row(isCompact: false)
             row(isCompact: true)
+            shortRow
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
@@ -40,6 +41,27 @@ struct PageFormatBar: View {
             separator
             tableMenu
             insertMenu
+        }
+        .fixedSize()
+    }
+
+    /// For a narrow page. What does not fit is in the menus.
+    private var shortRow: some View {
+        HStack(spacing: 2) {
+            blockMenu
+            BarButton(command: .bold, isOn: model.format.isOn(.bold)) { model.run(.bold, [:]) }.disabled(!model.format.allows(.bold))
+            BarButton(command: .italic, isOn: model.format.isOn(.italic)) { model.run(.italic, [:]) }.disabled(!model.format.allows(.italic))
+            iconMenu("Text Style", symbol: "textformat") { items([.strike, .code, .clearFormatting]) }
+            listMenu
+            tableMenu
+            iconMenu("Insert", symbol: "plus") {
+                Button(PageCommand.link.title) { model.asksForLink = true }.disabled(!model.format.allows(.link))
+                Button(PageCommand.image.title) { model.asksForImage = true }.disabled(!model.format.allows(.image))
+                Divider()
+                items(PageCommand.inserts)
+            }
+            .background { Color.clear.popover(isPresented: $model.asksForLink, arrowEdge: .bottom) { LinkFields(model: model) } }
+            .background { Color.clear.popover(isPresented: $model.asksForImage, arrowEdge: .bottom) { ImageFields(model: model) } }
         }
         .fixedSize()
     }
